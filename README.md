@@ -56,6 +56,28 @@ docker compose up -d --build
 
 Aplikasi tersedia di `http://localhost:8000`; MySQL di port `3307` host (port `3306` di jaringan Compose). Container menjalankan migration + seeder saat start.
 
+### Android di PC (emulator)
+
+Toolchain yang sudah dipasang di mesin ini: Flutter `D:\flutter-sdk\flutter`, JDK 17 `D:\jdk17`, Android SDK `D:\android-sdk`, AVD `S3PAPD_API34` (Android 14 / API 34, x86_64).
+
+```powershell
+# dari root repo
+.\scripts\run-android-pc.ps1
+```
+
+Script menjalankan backend di `0.0.0.0:8000` (jika belum), emulator, menunggu boot, memasang `release/app-release.apk`, lalu membuka aplikasi. Base URL default aplikasi adalah `http://10.0.2.2:8000/api` (emulator ke host). Login: `admin` / `Admin#2026`.
+
+Jika ingin manual:
+
+```powershell
+$env:JAVA_HOME='D:\jdk17'
+$env:ANDROID_HOME='D:\android-sdk'
+$env:ANDROID_AVD_HOME='D:\AndroidDev\.android\avd'
+D:\android-sdk\emulator\emulator.exe -avd S3PAPD_API34 -gpu swiftshader_indirect -no-audio
+D:\android-sdk\platform-tools\adb.exe install -r release\app-release.apk
+D:\android-sdk\platform-tools\adb.exe shell am start -n id.go.lampungutara.s3papd/.MainActivity
+```
+
 ## 4. Akun uji
 
 | Peran | Username | Password | Perangkat Daerah |
@@ -144,6 +166,7 @@ Syarat: tolak wajib alasan; setujui wajib prioritas + developer; selesai wajib c
 - Master data pengguna dan perangkat daerah dengan guard integritas.
 - API 5 endpoint + Postman collection + feature test.
 - Mobile Flutter: login, daftar, detail + riwayat/progres, pengaturan server, pull-to-refresh, auto-logout 401. APK universal: [`release/app-release.apk`](release/app-release.apk) (49,6 MB; `minSdk 29`, `targetSdk 36`, label S3PAPD; `flutter test` 18 test lulus).
+- Mobile diuji di **emulator Android 14 (API 34) di PC**: login `admin`, daftar 15 permintaan, buka detail/riwayat. Screenshot: [`docs/screenshots/mobile-login.png`](docs/screenshots/mobile-login.png), [`mobile-list.png`](docs/screenshots/mobile-list.png), [`mobile-detail.png`](docs/screenshots/mobile-detail.png).
 
 ## 9. Fitur yang belum selesai / batasan
 
