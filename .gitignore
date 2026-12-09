@@ -1,0 +1,41 @@
+# Dokumen seleksi (lokal, tidak untuk repositori)
+/Tugas Proyek Seleksi Full Stack Developer - Revisi Jadwal Desember 2026.docx
+/Uji_Kompetensi_Full_Stack_Developer_2026.pdf
+
+# Laravel / backend
+/backend/vendor/
+/backend/node_modules/
+/backend/.env
+/backend/.env.*
+!/backend/.env.example
+/backend/storage/*.key
+/backend/storage/logs/*.log
+/backend/public/storage
+/backend/public/hot
+/backend/public/build/
+/node_modules/
+/vendor/
+/.env
+
+# Flutter / mobile
+/mobile/.dart_tool/
+/mobile/.flutter-plugins
+/mobile/.flutter-plugins-dependencies
+/mobile/build/
+/mobile/android/.gradle/
+/mobile/android/local.properties
+/mobile/ios/Pods/
+/mobile/ios/.symlinks/
+/mobile/ios/Flutter/ephemeral/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+# Postman CLI local view (deliverable ada di docs/)
+/.postman/
+/postman/
