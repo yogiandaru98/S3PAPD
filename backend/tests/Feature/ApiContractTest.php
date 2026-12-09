@@ -219,4 +219,43 @@ class ApiContractTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson('/api/me')->assertStatus(401);
     }
+
+    public function test_pesan_validasi_api_memakai_bahasa_indonesia(): void
+    {
+        $respons = $this->postJson('/api/login', []);
+
+        $respons->assertStatus(422)->assertJsonPath('success', false);
+
+        $this->assertStringContainsString(
+            'wajib',
+            strtolower((string) $respons->json('errors.password.0')),
+        );
+    }
+
+    public function test_pesan_403_api_memakai_bahasa_indonesia(): void
+    {
+        $milikB = $this->permintaan($this->operatorB, null, ['status' => 'diajukan']);
+        $operatorA = $this->token('op.a', 'Operator#2026');
+
+        $respons = $this->withToken($operatorA)
+            ->getJson('/api/permintaan/'.$milikB->id)
+            ->assertStatus(403);
+
+        $this->assertStringContainsString(
+            'tidak berhak',
+            strtolower((string) $respons->json('message')),
+        );
+    }
+
+    public function test_header_keamanan_dasar_tersedia(): void
+    {
+        $this->get('/login')
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+        $this->getJson('/api/me')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'DENY');
+    }
 }

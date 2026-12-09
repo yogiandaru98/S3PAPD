@@ -9,9 +9,10 @@ use App\Http\Requests\StorePermintaanRequest;
 use App\Http\Requests\UpdatePermintaanRequest;
 use App\Models\Lampiran;
 use App\Models\Permintaan;
+use App\Models\PerangkatDaerah;
 use App\Models\RiwayatStatus;
+use App\Models\User;
 use App\Services\NomorPermintaan;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,12 @@ class PermintaanController extends Controller
             'statuses' => StatusPermintaan::options(),
             'prioritas' => Prioritas::options(),
             'jenis' => JenisPermintaan::options(),
+            'perangkatDaerah' => $request->user()->isAdmin()
+                ? PerangkatDaerah::orderBy('nama')->get()
+                : collect(),
+            'developers' => $request->user()->isAdmin()
+                ? User::where('peran', 'developer')->orderBy('nama')->get()
+                : collect(),
         ]);
     }
 
@@ -48,6 +55,16 @@ class PermintaanController extends Controller
             $query->where('prioritas', $request->string('prioritas')->toString());
         }
 
+        if ($request->user()->isAdmin()) {
+            if ($request->filled('perangkat_daerah_id')) {
+                $query->where('perangkat_daerah_id', (int) $request->input('perangkat_daerah_id'));
+            }
+
+            if ($request->filled('developer_id')) {
+                $query->where('developer_id', (int) $request->input('developer_id'));
+            }
+        }
+
         if ($request->filled('q')) {
             $cari = '%'.$request->string('q')->toString().'%';
             $query->where(function ($sub) use ($cari) {
@@ -56,7 +73,7 @@ class PermintaanController extends Controller
             });
         }
 
-        $rows = $query->orderByDesc('updated_at')->limit(500)->get()->map(fn (Permintaan $item) => [
+        $rows = $query->orderByDesc('updated_at')->get()->map(fn (Permintaan $item) => [
             'id' => $item->id,
             'nomor' => $item->nomor,
             'judul' => $item->judul,
@@ -91,27 +108,20 @@ class PermintaanController extends Controller
         $data = $request->validated();
 
         $permintaan = DB::transaction(function () use ($request, $data, $nomor) {
-            $percobaan = 0;
+            $permintaan = Permintaan::create([
+                'nomor' => NomorPermintaan::sementara(),
+                'judul' => $data['judul'],
+                'jenis' => $data['jenis'],
+                'deskripsi' => $data['deskripsi'],
+                'target_tanggal' => $data['target_tanggal'],
+                'status' => StatusPermintaan::Diajukan,
+                'perangkat_daerah_id' => $request->user()->perangkat_daerah_id,
+                'pemohon_id' => $request->user()->id,
+            ]);
 
-            do {
-                try {
-                    $permintaan = Permintaan::create([
-                        'nomor' => $nomor->berikutnya(),
-                        'judul' => $data['judul'],
-                        'jenis' => $data['jenis'],
-                        'deskripsi' => $data['deskripsi'],
-                        'target_tanggal' => $data['target_tanggal'],
-                        'status' => StatusPermintaan::Diajukan,
-                        'perangkat_daerah_id' => $request->user()->perangkat_daerah_id,
-                        'pemohon_id' => $request->user()->id,
-                    ]);
-                    break;
-                } catch (QueryException $e) {
-                    if (++$percobaan >= 3) {
-                        throw $e;
-                    }
-                }
-            } while (true);
+            $permintaan->update([
+                'nomor' => $nomor->untuk($permintaan->id),
+            ]);
 
             RiwayatStatus::create([
                 'permintaan_id' => $permintaan->id,
@@ -148,7 +158,11 @@ class PermintaanController extends Controller
         return view('permintaan.show', [
             'permintaan' => $permintaan,
             'developers' => $permintaan->status === StatusPermintaan::Diverifikasi
-                ? \App\Models\User::where('peran', 'developer')->orderBy('nama')->get()
+                ? User::where('peran', 'developer')
+                    ->withCount(['permintaanDitugaskan as tugas_aktif' => fn ($query) => $query
+                        ->whereIn('status', [StatusPermintaan::Disetujui->value, StatusPermintaan::Dikerjakan->value])])
+                    ->orderBy('nama')
+                    ->get()
                 : collect(),
             'prioritas' => Prioritas::options(),
         ]);

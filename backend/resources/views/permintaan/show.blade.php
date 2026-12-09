@@ -200,8 +200,7 @@
                                     <select id="developer_id" name="developer_id" class="form-select form-select-sm @error('developer_id') is-invalid @enderror" required>
                                         <option value="">Pilih developer</option>
                                         @foreach($developers as $dev)
-                                            @php $beban = $dev->permintaanDitugaskan()->whereIn('status', ['disetujui', 'dikerjakan'])->count(); @endphp
-                                            <option value="{{ $dev->id }}" @selected((string) old('developer_id') === (string) $dev->id)>{{ $dev->nama }} — {{ $beban }} tugas aktif</option>
+                                            <option value="{{ $dev->id }}" @selected((string) old('developer_id') === (string) $dev->id)>{{ $dev->nama }} — {{ $dev->tugas_aktif }} tugas aktif</option>
                                         @endforeach
                                     </select>
                                     @error('developer_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -239,6 +238,10 @@
 
                         @if(in_array($permintaan->status, [\App\Enums\StatusPermintaan::Ditolak, \App\Enums\StatusPermintaan::Selesai], true))
                             <p class="small text-muted mb-0">Permintaan sudah berada pada status akhir.</p>
+                        @endif
+
+                        @if(auth()->user()->isAdmin() && $permintaan->status === \App\Enums\StatusPermintaan::Dikerjakan)
+                            <p class="small text-muted mb-0">Permintaan sedang dikerjakan developer. Admin tidak dapat mengubah status pada tahap ini.</p>
                         @endif
                     </div>
                 </div>

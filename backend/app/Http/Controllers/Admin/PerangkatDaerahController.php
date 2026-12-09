@@ -62,7 +62,7 @@ class PerangkatDaerahController extends Controller
     {
         $this->authorize('delete', $perangkatDaerah);
 
-        if ($perangkatDaerah->users()->exists() || $perangkatDaerah->permintaan()->exists()) {
+        if ($perangkatDaerah->users()->exists() || $perangkatDaerah->permintaan()->withTrashed()->exists()) {
             return back()->withErrors([
                 'perangkat_daerah' => 'Perangkat daerah masih memiliki pengguna atau permintaan terkait.',
             ]);

@@ -2,25 +2,19 @@
 
 namespace App\Services;
 
-use App\Models\Permintaan;
-
 class NomorPermintaan
 {
     /**
-     * Nomor urut berikutnya untuk tahun berjalan, mis. REQ-2026-0001.
-     * Keunikan tetap dijaga unique index; pemanggil mengulang saat bentrok.
+     * Nomor final dibentuk dari primary key yang sudah unik dan tidak dipakai ulang.
+     * Nomor sementara dibuat sebelum insert agar kolom NOT NULL/unique tetap aman.
      */
-    public function berikutnya(): string
+    public function untuk(int $id): string
     {
-        $prefix = 'REQ-'.now()->year.'-';
+        return 'REQ-'.now()->year.'-'.str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+    }
 
-        $terakhir = Permintaan::withTrashed()
-            ->where('nomor', 'like', $prefix.'%')
-            ->orderByDesc('nomor')
-            ->value('nomor');
-
-        $urut = $terakhir ? ((int) substr($terakhir, -4)) + 1 : 1;
-
-        return $prefix.str_pad((string) $urut, 4, '0', STR_PAD_LEFT);
+    public static function sementara(): string
+    {
+        return 'TMP-'.bin2hex(random_bytes(10));
     }
 }

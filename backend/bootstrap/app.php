@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsurePeran;
+use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiResponse;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -24,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'peran' => EnsurePeran::class,
         ]);
 
+        $middleware->append(SecurityHeaders::class);
+
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
@@ -42,7 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if ($e instanceof AccessDeniedHttpException || $e instanceof \Illuminate\Auth\Access\AuthorizationException) {
-                return ApiResponse::galat($e->getMessage() ?: 'Anda tidak berhak mengakses data ini.', 403);
+                return ApiResponse::galat('Anda tidak berhak mengakses data ini.', 403);
             }
 
             if ($e instanceof NotFoundHttpException || $e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {

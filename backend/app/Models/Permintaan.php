@@ -83,7 +83,7 @@ class Permintaan extends Model
     public function isOverdue(): bool
     {
         return $this->target_tanggal !== null
-            && $this->target_tanggal->isPast()
+            && $this->target_tanggal->lt(today())
             && ! in_array($this->status, [StatusPermintaan::Selesai, StatusPermintaan::Ditolak], true);
     }
 

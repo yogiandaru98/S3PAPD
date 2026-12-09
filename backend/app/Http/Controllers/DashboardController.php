@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Prioritas;
 use App\Enums\StatusPermintaan;
 use App\Models\Permintaan;
 use App\Models\PerangkatDaerah;
@@ -52,6 +53,11 @@ class DashboardController extends Controller
                 ->select('prioritas', DB::raw('count(*) as total'))
                 ->groupBy('prioritas')
                 ->pluck('total', 'prioritas');
+
+            $perPrioritas = collect(Prioritas::cases())
+                ->mapWithKeys(fn (Prioritas $prioritas) => [
+                    $prioritas->value => (int) ($perPrioritas[$prioritas->value] ?? 0),
+                ]);
 
             $bebanDeveloper = \App\Models\User::query()
                 ->where('peran', 'developer')

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SimpanUserRequest;
+use App\Enums\Peran;
 use App\Models\PerangkatDaerah;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -67,6 +68,16 @@ class UserController extends Controller
     {
         $data = $request->validated();
 
+        if (
+            $user->isAdmin()
+            && ($data['peran'] ?? null) !== Peran::Admin->value
+            && User::where('peran', Peran::Admin->value)->count() <= 1
+        ) {
+            return back()->withErrors([
+                'peran' => 'Admin terakhir tidak boleh diturunkan perannya.',
+            ])->withInput();
+        }
+
         if (blank($data['password'] ?? null)) {
             unset($data['password']);
         }
@@ -84,7 +95,7 @@ class UserController extends Controller
             return back()->withErrors(['user' => 'Admin terakhir tidak boleh dihapus.']);
         }
 
-        if ($user->permintaanDiajukan()->exists() || $user->permintaanDitugaskan()->exists()) {
+        if ($user->permintaanDiajukan()->withTrashed()->exists() || $user->permintaanDitugaskan()->withTrashed()->exists()) {
             return back()->withErrors(['user' => 'Pengguna masih memiliki permintaan terkait dan tidak dapat dihapus.']);
         }
 
