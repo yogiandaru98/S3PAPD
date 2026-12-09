@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'providers/providers.dart';
+import 'providers/providers_server_permintaan.dart';
+import 'screens/screens.dart';
+import 'screens/screen_detail.dart';
+import 'services/services.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  final storage = TokenStorage();
+  final config = ServerConfigService(prefs);
+  final api = ApiService(storage, config);
+
+  runApp(MultiProvider(
+    providers: [
+      Provider<SharedPreferences>.value(value: prefs),
+      Provider<TokenStorage>.value(value: storage),
+      Provider<ServerConfigService>.value(value: config),
+      Provider<ApiService>.value(value: api),
+      ChangeNotifierProvider(create: (_) => ServerProvider(config, api)),
+      ChangeNotifierProvider(create: (_) => AuthProvider(api, storage)),
+      ChangeNotifierProvider(
+        create: (ctx) => PermintaanProvider(
+          ctx.read<ApiService>(),
+          ctx.read<AuthProvider>(),
+        ),
+      ),
+    ],
+    child: const S3PapdApp(),
+  ));
+}
+
+class S3PapdApp extends StatelessWidget {
+  const S3PapdApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'S3PAPD',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0D5E3C)),
+        useMaterial3: true,
+        inputDecorationTheme: const InputDecorationTheme(
+          isDense: true,
+        ),
+      ),
+      home: const AuthGate(),
+      routes: {
+        '/list': (_) => const PermintaanListScreen(),
+      },
+    );
+  }
+}
+
+/// Menentukan layar awal: cek token tersimpan, lalu login atau daftar.
+/// Juga menangani 401 di tengah sesi: kembali ke login dengan pesan Sesi berakhir.
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  late Future<bool> _restore;
+
+  @override
+  void initState() {
+    super.initState();
+    _restore = context.read<AuthProvider>().tryRestoreSession();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+
+    return FutureBuilder<bool>(
+      future: _restore,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (auth.sessionExpired && !auth.isAuthenticated) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Sesi berakhir. Silakan login kembali.'),
+              ),
+            );
+            context.read<AuthProvider>().clearSessionExpiredFlag();
+            context.read<PermintaanProvider>().clearError?.call();
+          });
+          return const LoginScreen();
+        }
+        if (auth.isAuthenticated) {
+          return const PermintaanListScreen();
+        }
+        return const LoginScreen();
+      },
+    );
+  }
+}
