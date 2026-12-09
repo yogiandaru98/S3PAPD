@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{base_url}}/login"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: text
+  content: |-
+    {
+      "username": "admin",
+      "password": "salah"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 401', () => pm.response.to.have.status(401));
+      pm.test('success false', () => pm.expect(pm.response.json().success).to.eql(false));
+    language: text/javascript
+order: 1000

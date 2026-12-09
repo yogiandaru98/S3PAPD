@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{base_url}}/permintaan?status=ngawur"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 422', () => pm.response.to.have.status(422));
+      pm.test('errors tersedia', () => pm.expect(pm.response.json()).to.have.property('errors'));
+    language: text/javascript
+order: 3000

@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base_url}}/me"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      pm.test('profil sesuai token', () => pm.expect(json.data.username).to.be.a('string'));
+    language: text/javascript
+order: 3000

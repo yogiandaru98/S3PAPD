@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base_url}}/permintaan/{{permintaan_id}}"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      pm.test('detail + riwayat', () => { pm.expect(json.data).to.include.keys('nomor', 'riwayat_status', 'progres_pekerjaan', 'lampiran'); });
+      pm.test('updated_at WIB', () => pm.expect(json.data.updated_at).to.match(/\+07:00$/));
+    language: text/javascript
+order: 2000

@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{base_url}}/login"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: text
+  content: |-
+    {
+      "username": "admin",
+      "password": "Admin#2026"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      pm.test('success true', () => pm.expect(json.success).to.eql(true));
+      pm.test('token tersedia', () => pm.expect(json.data.token).to.be.a('string').and.not.empty);
+      pm.test('profil tanpa password', () => pm.expect(json.data.user).to.not.have.property('password'));
+      pm.collectionVariables.set('token', json.data.token);
+    language: text/javascript
+order: 1000

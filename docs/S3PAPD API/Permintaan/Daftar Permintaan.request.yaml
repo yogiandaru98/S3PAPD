@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{base_url}}/permintaan?page=1&per_page=10"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      pm.test('envelope sukses', () => { pm.expect(json.success).to.eql(true); pm.expect(json).to.have.property('meta'); });
+      pm.test('meta pagination', () => { pm.expect(json.meta).to.include.keys('page', 'per_page', 'total'); });
+      pm.test('item standar', () => { if (json.data.length) { pm.expect(json.data[0]).to.include.keys('id', 'nomor', 'judul', 'jenis', 'status', 'prioritas', 'perangkat_daerah', 'target_tanggal', 'updated_at'); } });
+      if (json.data.length) { pm.collectionVariables.set('permintaan_id', json.data[0].id); }
+    language: text/javascript
+order: 1000

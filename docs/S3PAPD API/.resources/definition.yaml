@@ -1,0 +1,6 @@
+$kind: collection
+description: Kontrak REST API Sistem Pengelolaan Permintaan Pengembangan Aplikasi Perangkat Daerah. Jalankan Login terlebih dahulu; token dan ID permintaan disimpan otomatis ke variabel koleksi.
+variables:
+  base_url: http://127.0.0.1:8000/api
+  token: ""
+  permintaan_id: "1"

@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{base_url}}/login"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: text
+  content: |-
+    {
+      "username": "operator.dinas",
+      "password": "Operator#2026"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      pm.collectionVariables.set('operator_token', json.data.token);
+    language: text/javascript
+order: 2000
