@@ -159,13 +159,13 @@ Syarat: tolak wajib alasan; setujui wajib prioritas + developer; selesai wajib c
 
 - Login/logout session web + rate limit; login/logout API Sanctum.
 - Dashboard jumlah per status; admin per OPD, prioritas, beban developer, dan overdue.
-- Daftar permintaan DataTables + filter status/prioritas/pencarian; refresh AJAX/fetch tanpa reload.
-- CRUD permintaan operator saat `diajukan`; validasi server-side; upload PDF/JPG/PNG maks 2 MB ke private disk.
+- Daftar permintaan DataTables + filter status/prioritas/OPD/developer/pencarian; refresh AJAX/fetch tanpa reload; tabel responsif pada 360 px.
+- CRUD permintaan operator saat `diajukan`; validasi server-side berbahasa Indonesia; upload PDF/JPG/PNG maks 2 MB ke private disk.
 - Detail permintaan + timeline riwayat + progress + unduh lampiran ber-policy.
 - Aksi verifikasi, tolak, setujui, kerjakan, selesai, tambah progress.
 - Master data pengguna dan perangkat daerah dengan guard integritas.
 - API 5 endpoint + Postman collection + feature test.
-- Mobile Flutter: login, daftar, detail + riwayat/progres, pengaturan server, pull-to-refresh, auto-logout 401. APK universal: [`release/app-release.apk`](release/app-release.apk) (49,6 MB; `minSdk 29`, `targetSdk 36`, label S3PAPD; `flutter test` 18 test lulus).
+- Mobile Flutter: login, daftar, detail + riwayat/progres, pengaturan server, pull-to-refresh, auto-logout 401. APK universal: [`release/app-release.apk`](release/app-release.apk) (49,6 MB; `minSdk 29`, `targetSdk 36`, label S3PAPD; `flutter test` 25 test lulus).
 - Mobile diuji di **emulator Android 14 (API 34) di PC**: login `admin`, daftar 15 permintaan, buka detail/riwayat. Screenshot: [`docs/screenshots/mobile-login.png`](docs/screenshots/mobile-login.png), [`mobile-list.png`](docs/screenshots/mobile-list.png), [`mobile-detail.png`](docs/screenshots/mobile-detail.png).
 
 ## 9. Fitur yang belum selesai / batasan
@@ -174,7 +174,7 @@ Syarat: tolak wajib alasan; setujui wajib prioritas + developer; selesai wajib c
 - API hanya read-only untuk mobile; mutasi dilakukan dari web.
 - Deployment publik tidak dilakukan; Docker Compose disediakan untuk lingkungan lokal/penilaian, tetapi belum diverifikasi di mesin ini karena Docker tidak terpasang. Jalur instalasi native (PHP/MySQL) sudah diuji.
 - APK dibangun universal untuk Android 10+ (`minSdk 29`, `targetSdk 36`); cleartext HTTP hanya untuk server lokal, produksi wajib HTTPS.
-- `flutter analyze --no-fatal-infos` hanya menyisakan 5 info deprecation `package:flutter/material.dart` dari Flutter 3.50; tidak ada error/warning. `flutter test` 18 test lulus.
+- `flutter analyze --no-fatal-infos` hanya menyisakan 5 info deprecation `package:flutter/material.dart` dari Flutter 3.50; tidak ada error/warning. `flutter test` 25 test lulus.
 
 ## 10. Pengujian
 
@@ -183,11 +183,11 @@ cd backend
 php artisan test
 ```
 
-Cakupan: kontrak API, 401/403/404/422, RBAC lintas OPD, state machine, syarat catatan, immutable history, distribusi seeder, serta upload lampiran private. Total 28 test / 125 assertion lulus.
+Cakupan: kontrak API, 401/403/404/422, pesan Indonesia, header keamanan, RBAC lintas OPD, state machine, syarat catatan, immutable history, distribusi seeder, numbering, master-data guard, serta upload lampiran private. Total 40 test / 166 assertion lulus.
 
 Fresh clone di folder terpisah juga diuji: `composer install`, `migrate:fresh --seed`, dan seluruh test lulus.
 
-Postman/Newman: 10 request, 21 assertion, 0 failure.
+Postman/Newman: 11 request, 27 assertion, 0 failure (termasuk kasus 403, 404, dan 422).
 
 ## 11. ERD & dokumentasi
 
@@ -205,7 +205,7 @@ Laravel 12, Laravel Sanctum, Bootstrap 5.3.3, DataTables 1.13.8, jQuery 3.7.1, F
 
 ## 13. Keamanan
 
-Eloquent/parameter binding, Blade escaping, CSRF, policy + route model binding, password hash, rate limit login/API, upload private + validasi MIME/ekstensi/ukuran, `APP_DEBUG=false` untuk produksi, `.env` tidak di-commit, dan riwayat status tidak dapat diubah/dihapus.
+Eloquent/parameter binding, Blade escaping, escaping DataTables, CSRF, policy + route model binding, password hash, rate limit login/API, header keamanan dasar, upload private + validasi MIME/ekstensi/ukuran, `APP_DEBUG=false` untuk produksi, `.env` tidak di-commit, dan riwayat status tidak dapat diubah/dihapus.
 
 ## 14. Pernyataan AI
 

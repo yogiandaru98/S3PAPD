@@ -11,9 +11,9 @@ Alat AI yang dipakai: **OMP coding agent (Orca), model DeepSeek/Claude-compatibl
 | `backend/app/Services/StatusTransitionService.php` | Membuat satu service transisi + transaksi + riwayat | Feature test state machine: transisi sah, 422, 403, catatan wajib, history immutable |
 | `backend/app/Http/Controllers`, `Policies`, `Requests` | Membuat RBAC web/API dan validasi | Feature test RBAC + curl 401/403/404/422; review policy per peran |
 | `backend/resources/views`, `public/vendor` | Membuat tampilan Blade responsif dan aset lokal | Login web, dashboard, daftar, detail, form, dan aksi diuji via curl/browser |
-| `backend/tests/Feature` | Membuat feature test | `php artisan test` — 28 test, 125 assertion lulus |
-| `docs/postman_collection.json` | Membuat koleksi Postman + test script | `newman run` — 10 request, 21 assertion, 0 failure |
-| `mobile/` (Flutter) | Membuat layer model/service/provider/screen, manifest, test, dan build APK | `flutter test` 18 test lulus; `flutter build apk --release` sukses; APK 49,6 MB `minSdk 29` |
+| `backend/tests/Feature` | Membuat feature test | `php artisan test` — 40 test, 166 assertion lulus |
+| `docs/postman_collection.json` | Membuat koleksi Postman + test script | `newman run` — 11 request, 27 assertion, 0 failure |
+| `mobile/` (Flutter) | Membuat layer model/service/provider/screen, manifest, test, dan build APK | `flutter test` 25 test lulus; `flutter build apk --release` sukses; APK 49,6 MB `minSdk 29` |
 
 Saya menyatakan memahami seluruh kode yang saya serahkan dan sanggup menjelaskan serta mengubahnya tanpa bantuan AI.
 
