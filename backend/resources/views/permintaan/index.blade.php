@@ -84,13 +84,13 @@
                     <caption class="visually-hidden">Daftar permintaan aplikasi perangkat daerah</caption>
                     <thead>
                         <tr>
-                            <th scope="col" class="cell-hide-mobile">Nomor</th>
+                            <th scope="col" class="cell-hide-mobile cell-hide-tablet">Nomor</th>
                             <th scope="col">Permintaan</th>
-                            <th scope="col" class="cell-hide-mobile">Jenis</th>
+                            <th scope="col" class="cell-hide-mobile cell-hide-tablet">Jenis</th>
                             <th scope="col" class="cell-hide-mobile">Perangkat daerah</th>
-                            <th scope="col" class="cell-hide-mobile">Prioritas</th>
+                            <th scope="col" class="cell-hide-mobile cell-hide-tablet">Prioritas</th>
                             <th scope="col">Status</th>
-                            <th scope="col" class="cell-hide-mobile">Target</th>
+                            <th scope="col" class="cell-hide-mobile cell-hide-tablet">Target</th>
                             <th scope="col" style="text-align:right;">Aksi</th>
                         </tr>
                     </thead>
@@ -136,7 +136,7 @@
         columns: [
             {
                 data: 'nomor',
-                className: 'cell-hide-mobile',
+                className: 'cell-hide-mobile cell-hide-tablet',
                 render: (data, type, row) => `<a href="${esc(row.url)}" class="data-table__num">${esc(data)}</a>`,
             },
             {
@@ -148,7 +148,7 @@
                         <span class="data-table__meta">${esc(row.nomor)} · ${esc(row.jenis)} · ${esc(row.perangkat_daerah || '-')}</span>
                     </div>`,
             },
-            { data: 'jenis', className: 'cell-hide-mobile' },
+            { data: 'jenis', className: 'cell-hide-mobile cell-hide-tablet' },
             {
                 data: 'perangkat_daerah',
                 className: 'cell-hide-mobile',
@@ -156,7 +156,7 @@
             },
             {
                 data: 'prioritas',
-                className: 'cell-hide-mobile',
+                className: 'cell-hide-mobile cell-hide-tablet',
                 render: (data, type, row) => data
                     ? `<span class="priority-badge priority-badge--${esc((row.prioritas || '').toLowerCase())}">${esc(data)}</span>`
                     : '<span class="muted">-</span>',
@@ -168,7 +168,7 @@
             },
             {
                 data: 'target_tanggal',
-                className: 'cell-hide-mobile',
+                className: 'cell-hide-mobile cell-hide-tablet',
                 render: (data, type, row) => `<span class="num">${esc(data || '-')}</span>${row.terlambat ? ' <span class="status-badge status-badge--ditolak">Terlambat</span>' : ''}`,
             },
             {

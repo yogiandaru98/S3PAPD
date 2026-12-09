@@ -1792,6 +1792,12 @@ a:hover {
     }
 }
 
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .data-table .cell-hide-tablet {
+        display: none !important;
+    }
+}
+
 /* DataTables */
 .dataTables_wrapper {
     font-family: var(--font-sans);
