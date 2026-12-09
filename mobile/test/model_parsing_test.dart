@@ -108,6 +108,24 @@ void main() {
       });
       expect(item.overdue, isFalse);
     });
+
+    test('target hari ini belum dihitung overdue', () {
+      final now = DateTime.now();
+      final tanggal = '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}';
+
+      final item = Permintaan.fromJson({
+        'id': 6,
+        'nomor': 'REQ-2026-0006',
+        'judul': 'Target hari ini',
+        'jenis': 'perbaikan_bug',
+        'status': 'dikerjakan',
+        'target_tanggal': tanggal,
+      });
+
+      expect(item.overdue, isFalse);
+    });
   });
 
   group('PermintaanDetail.fromJson', () {

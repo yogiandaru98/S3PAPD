@@ -194,7 +194,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   }
 
   Future<void> _save() async {
-    final err = context.read<ServerProvider>().saveBaseUrl(_urlCtrl.text);
+    final err = await context.read<ServerProvider>().saveBaseUrl(_urlCtrl.text);
     if (err != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(err)),
@@ -203,7 +203,13 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   }
 
   Future<void> _test() async {
-    _save();
+    final err = await context.read<ServerProvider>().saveBaseUrl(_urlCtrl.text);
+    if (err != null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      }
+      return;
+    }
     if (!mounted) return;
     await context.read<ServerProvider>().testConnection();
   }
@@ -211,7 +217,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   Future<void> _resetDefault() async {
     _urlCtrl.text = ServerConfigService.defaultBaseUrl;
     final server = context.read<ServerProvider>();
-    server.saveBaseUrl(ServerConfigService.defaultBaseUrl);
+    await server.saveBaseUrl(ServerConfigService.defaultBaseUrl);
     server.resetTest();
   }
 
@@ -461,6 +467,7 @@ class _Body extends StatelessWidget {
       return RefreshIndicator(
         onRefresh: () => prov.refresh(),
         child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           children: const [
             SizedBox(height: 120),
             EmptyView(message: 'Belum ada permintaan untuk ditampilkan.'),

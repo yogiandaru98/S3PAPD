@@ -22,11 +22,11 @@ class ServerProvider extends ChangeNotifier {
 
   /// Simpan base URL setelah normalisasi + validasi.
   /// Mengembalikan pesan galat (null jika sukses).
-  String? saveBaseUrl(String value) {
+  Future<String?> saveBaseUrl(String value) async {
     if (!ServerConfigService.isValidUrl(value)) {
       return 'URL tidak valid. Gunakan alamat http:// atau https:// yang benar.';
     }
-    _config.saveBaseUrl(value); // async tapi prefs sudah ter-cache
+    await _config.saveBaseUrl(value);
     notifyListeners();
     return null;
   }

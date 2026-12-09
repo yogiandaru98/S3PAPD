@@ -7,6 +7,8 @@ import 'providers/providers_server_permintaan.dart';
 import 'screens/screens.dart';
 import 'services/services.dart';
 
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
@@ -39,6 +41,7 @@ class S3PapdApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'S3PAPD',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -49,9 +52,6 @@ class S3PapdApp extends StatelessWidget {
         ),
       ),
       home: const AuthGate(),
-      routes: {
-        '/list': (_) => const PermintaanListScreen(),
-      },
     );
   }
 }
@@ -89,6 +89,7 @@ class _AuthGateState extends State<AuthGate> {
         if (auth.sessionExpired && !auth.isAuthenticated) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
+            navigatorKey.currentState?.popUntil((route) => route.isFirst);
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Sesi berakhir. Silakan login kembali.'),

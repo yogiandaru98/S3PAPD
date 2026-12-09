@@ -97,7 +97,12 @@ class Permintaan {
   bool get overdue {
     if (targetTanggal == null) return false;
     if (status == 'selesai' || status == 'ditolak') return false;
-    return DateTime.tryParse(targetTanggal!)?.isBefore(DateTime.now()) ?? false;
+    final target = DateTime.tryParse(targetTanggal!);
+    if (target == null) return false;
+    final now = DateTime.now();
+    final due = DateTime(target.year, target.month, target.day);
+    final today = DateTime(now.year, now.month, now.day);
+    return due.isBefore(today);
   }
 }
 
