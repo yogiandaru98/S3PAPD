@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 /// Format tanggal Indonesia: `dd MMM yyyy HH:mm` + WIB.
 String formatTanggalWib(String? iso) {
   if (iso == null || iso.isEmpty) return '-';
-  final dt = DateTime.tryParse(iso);
-  if (dt == null) return '-';
+  final parsed = DateTime.tryParse(iso);
+  if (parsed == null) return '-';
+  // API mengirim ISO-8601 dengan offset +07:00. Normalisasi ke UTC lalu
+  // tambahkan 7 jam agar hasil tidak bergantung zona waktu mesin/emulator.
+  final dt = parsed.toUtc().add(const Duration(hours: 7));
   return '${dt.day.toString().padLeft(2, '0')} '
       '${_bulan[dt.month - 1]} ${dt.year} '
       '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} WIB';

@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'providers/providers.dart';
 import 'providers/providers_server_permintaan.dart';
 import 'screens/screens.dart';
-import 'screens/screen_detail.dart';
 import 'services/services.dart';
 
 void main() async {
@@ -103,6 +102,7 @@ class _AuthGateState extends State<AuthGate> {
         if (auth.isAuthenticated) {
           return const PermintaanListScreen();
         }
+        return const LoginScreen();
       },
     );
   }

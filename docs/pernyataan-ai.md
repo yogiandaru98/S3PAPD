@@ -13,7 +13,7 @@ Alat AI yang dipakai: **OMP coding agent (Orca), model DeepSeek/Claude-compatibl
 | `backend/resources/views`, `public/vendor` | Membuat tampilan Blade responsif dan aset lokal | Login web, dashboard, daftar, detail, form, dan aksi diuji via curl/browser |
 | `backend/tests/Feature` | Membuat feature test | `php artisan test` — 28 test, 125 assertion lulus |
 | `docs/postman_collection.json` | Membuat koleksi Postman + test script | `newman run` — 10 request, 21 assertion, 0 failure |
-| `mobile/` (Flutter) | Membuat layer model/service/provider/screen dan build APK | `flutter analyze`, `flutter test`, dan pemasangan APK (lihat laporan build) |
+| `mobile/` (Flutter) | Membuat layer model/service/provider/screen, manifest, test, dan build APK | `flutter test` 18 test lulus; `flutter build apk --release` sukses; APK 49,6 MB `minSdk 29` |
 
 Saya menyatakan memahami seluruh kode yang saya serahkan dan sanggup menjelaskan serta mengubahnya tanpa bantuan AI.
 

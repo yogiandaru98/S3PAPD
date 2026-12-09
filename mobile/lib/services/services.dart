@@ -134,12 +134,13 @@ class ApiService {
     throw ApiException(ApiException.defaultMessage(null));
   }
 
-  /// POST /login - publik.
+  /// POST /login - publik. Menerima username atau email.
   Future<LoginResponse> login(String username, String password) async {
     try {
+      final field = username.contains('@') ? 'email' : 'username';
       final res = await dio.post<dynamic>(
         '/login',
-        data: {'username': username, 'password': password},
+        data: {field: username, 'password': password},
       );
       final body = _jsonBody(res.data);
       if (body['success'] != true) {

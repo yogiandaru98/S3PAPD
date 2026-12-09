@@ -1,5 +1,6 @@
-import '../services/api_service.dart';
+import 'package:dio/dio.dart';
 
+import '../services/services.dart';
 /// Pengguna yang terautentikasi (dari /api/login dan /api/me).
 class User {
   const User({

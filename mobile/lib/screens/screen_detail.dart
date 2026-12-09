@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
-import '../models/models.dart';
 import '../providers/providers.dart';
+import '../providers/providers_server_permintaan.dart';
+import '../models/models.dart';
+import '../services/services.dart';
+import '../widgets/format.dart';
 import '../widgets/widgets.dart';
 
 /// Layar detail permintaan: data, riwayat status, progres, lampiran.
@@ -17,25 +19,21 @@ class PermintaanDetailScreen extends StatefulWidget {
 
 class _PermintaanDetailScreenState extends State<PermintaanDetailScreen> {
   @override
-  void initState() {
-    super.initState();
-    // Provider dibuat per-halaman via ChangeNotifierProvider di build.
-  }
-
-  @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => PermintaanDetailProvider(
         context.read<ApiService>(),
         context.read<AuthProvider>(),
       )..load(widget.id),
-      child: const _DetailBody(),
+      child: _DetailBody(id: widget.id),
     );
   }
 }
 
 class _DetailBody extends StatefulWidget {
-  const _DetailBody();
+  const _DetailBody({required this.id});
+
+  final int id;
 
   @override
   State<_DetailBody> createState() => _DetailBodyState();

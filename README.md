@@ -5,7 +5,7 @@ Prototipe produksi untuk Dinas Komunikasi dan Informatika Kabupaten Lampung Utar
 **Peserta:** Yogi Andaru  
 **Backend:** Laravel 12.76, PHP 8.3, MySQL 8.0, Laravel Sanctum  
 **Frontend web:** Blade, Bootstrap 5.3, DataTables 1.13, JavaScript vanilla  
-**Mobile:** Flutter (Android 10+), Provider, Dio  
+**Mobile:** Flutter 3.50.2 (Dart 3.14), Provider, Dio, Android 10+ (`minSdk 29`, `targetSdk 36`)  
 **Zona waktu:** `Asia/Jakarta` (+07:00)  
 **Bahasa antarmuka:** Indonesia
 
@@ -143,14 +143,15 @@ Syarat: tolak wajib alasan; setujui wajib prioritas + developer; selesai wajib c
 - Aksi verifikasi, tolak, setujui, kerjakan, selesai, tambah progress.
 - Master data pengguna dan perangkat daerah dengan guard integritas.
 - API 5 endpoint + Postman collection + feature test.
-- Mobile Flutter: lihat `mobile/README.md` dan `release/app-release.apk` (bila build tersedia).
+- Mobile Flutter: login, daftar, detail + riwayat/progres, pengaturan server, pull-to-refresh, auto-logout 401. APK universal: [`release/app-release.apk`](release/app-release.apk) (49,6 MB; `minSdk 29`, `targetSdk 36`, label S3PAPD; `flutter test` 18 test lulus).
 
 ## 9. Fitur yang belum selesai / batasan
 
 - Notifikasi in-app, export CSV, ganti password mandiri, dan dashboard mobile pimpinan tidak termasuk scope lean.
 - API hanya read-only untuk mobile; mutasi dilakukan dari web.
 - Deployment publik tidak dilakukan; Docker Compose disediakan untuk lingkungan lokal/penilaian, tetapi belum diverifikasi di mesin ini karena Docker tidak terpasang. Jalur instalasi native (PHP/MySQL) sudah diuji.
-- APK dibangun universal untuk Android 10+; cleartext HTTP hanya untuk server lokal, produksi wajib HTTPS.
+- APK dibangun universal untuk Android 10+ (`minSdk 29`, `targetSdk 36`); cleartext HTTP hanya untuk server lokal, produksi wajib HTTPS.
+- `flutter analyze --no-fatal-infos` hanya menyisakan 5 info deprecation `package:flutter/material.dart` dari Flutter 3.50; tidak ada error/warning. `flutter test` 18 test lulus.
 
 ## 10. Pengujian
 

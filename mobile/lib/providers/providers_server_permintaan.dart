@@ -117,6 +117,7 @@ class PermintaanProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+}
 
 /// State detail satu permintaan.
 class PermintaanDetailProvider extends ChangeNotifier {

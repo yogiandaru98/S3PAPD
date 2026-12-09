@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'format.dart';
 
 /// Badge kecil berwarna untuk status/prioritas.
 class StatusBadge extends StatelessWidget {

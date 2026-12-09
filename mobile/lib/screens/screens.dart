@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
+import '../services/services.dart';
 import '../providers/providers.dart';
+import '../providers/providers_server_permintaan.dart';
 import '../widgets/widgets.dart';
+import '../widgets/format.dart';
+import 'screen_detail.dart';
 
 /// Layar login: username/email + password, tombol pengaturan server.
 class LoginScreen extends StatefulWidget {
@@ -141,9 +145,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextButton.icon(
                       onPressed: _openServerSettings,
                       icon: const Icon(Icons.dns_outlined),
-                      label: Text(
+                      label: const Text(
                         'Pengaturan Server',
-                        style: const TextStyle(fontSize: 13),
+                        style: TextStyle(fontSize: 13),
                       ),
                     ),
                     Text(
@@ -190,7 +194,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   }
 
   Future<void> _save() async {
-    final err = await context.read<ServerProvider>().saveBaseUrl(_urlCtrl.text);
+    final err = context.read<ServerProvider>().saveBaseUrl(_urlCtrl.text);
     if (err != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(err)),
@@ -199,14 +203,15 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   }
 
   Future<void> _test() async {
-    await _save();
+    _save();
+    if (!mounted) return;
     await context.read<ServerProvider>().testConnection();
   }
 
   Future<void> _resetDefault() async {
     _urlCtrl.text = ServerConfigService.defaultBaseUrl;
     final server = context.read<ServerProvider>();
-    await server.saveBaseUrl(ServerConfigService.defaultBaseUrl);
+    server.saveBaseUrl(ServerConfigService.defaultBaseUrl);
     server.resetTest();
   }
 

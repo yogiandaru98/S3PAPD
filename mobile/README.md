@@ -31,8 +31,14 @@ flutter build apk --release
 ```
 
 APK universal hasil build: `build/app/outputs/flutter-apk/app-release.apk`
-(salin ke `/release/app-release.apk`). `minSdk 29` (Android 10+), target 35,
+(salin ke `/release/app-release.apk`). `minSdk 29` (Android 10+), target 36,
 tidak split-per-abi.
+
+**Hasil build terverifikasi:** `release/app-release.apk` — 49,6 MB, package
+`id.go.lampungutara.s3papd`, label **S3PAPD**, `sdkVersion 29`,
+`targetSdkVersion 36`. `flutter test` 18 test lulus. `flutter analyze
+--no-fatal-infos` hanya menyisakan 5 info deprecation `material.dart` dari
+Flutter 3.50 (tanpa error/warning).
 
 ## Base URL API
 

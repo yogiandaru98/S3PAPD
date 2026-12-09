@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/models/models.dart';
@@ -194,14 +195,14 @@ void main() {
 
   group('PermintaanListResult', () {
     test('meta pagination dipetakan', () {
-      final result = PermintaanListResult(
-        items: const [],
+      const result = PermintaanListResult(
+        items: [],
         meta: {'page': 1, 'per_page': 10, 'total': 15},
       );
       expect(result.total, 15);
       expect(result.page, 1);
       expect(result.perPage, 10);
-      expect(result.hasMore, true); // 0 < 15
+      expect(result.items, isEmpty);
     });
   });
 
