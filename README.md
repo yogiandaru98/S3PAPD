@@ -159,7 +159,7 @@ cd backend
 php artisan test
 ```
 
-Cakupan: kontrak API, 401/403/404/422, RBAC lintas OPD, state machine, syarat catatan, immutable history, dan distribusi seeder. Total 23 test / 103 assertion lulus.
+Cakupan: kontrak API, 401/403/404/422, RBAC lintas OPD, state machine, syarat catatan, immutable history, dan distribusi seeder. Total 25 test / 117 assertion lulus.
 
 Postman/Newman: 10 request, 21 assertion, 0 failure.
 
