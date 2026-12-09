@@ -91,7 +91,11 @@ class PermintaanController extends Controller
             'url' => route('permintaan.show', $item),
         ]);
 
-        return response()->json(['data' => $rows]);
+        return response()->json([
+            'data' => $rows,
+            'recordsTotal' => $rows->count(),
+            'recordsFiltered' => $rows->count(),
+        ]);
     }
 
     public function create(): View

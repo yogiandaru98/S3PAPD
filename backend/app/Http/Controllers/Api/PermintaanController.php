@@ -18,6 +18,7 @@ class PermintaanController extends Controller
     {
         $data = $request->validate([
             'status' => ['nullable', Rule::enum(StatusPermintaan::class)],
+            'q' => ['nullable', 'string', 'max:150'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -31,6 +32,14 @@ class PermintaanController extends Controller
 
         if (! empty($data['status'])) {
             $query->where('status', $data['status']);
+        }
+
+        if (! empty($data['q'])) {
+            $cari = trim($data['q']);
+            $query->where(function ($sub) use ($cari) {
+                $sub->where('judul', 'like', "%{$cari}%")
+                    ->orWhere('nomor', 'like', "%{$cari}%");
+            });
         }
 
         $total = (clone $query)->count();

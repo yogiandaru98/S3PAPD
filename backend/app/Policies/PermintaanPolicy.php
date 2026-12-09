@@ -56,12 +56,16 @@ class PermintaanPolicy
 
     public function kerjakan(User $user, Permintaan $permintaan): bool
     {
-        return $user->isDeveloper() && $permintaan->developer_id === $user->id;
+        return $user->isDeveloper()
+            && $permintaan->developer_id === $user->id
+            && $permintaan->status === StatusPermintaan::Disetujui;
     }
 
     public function selesaikan(User $user, Permintaan $permintaan): bool
     {
-        return $user->isDeveloper() && $permintaan->developer_id === $user->id;
+        return $user->isDeveloper()
+            && $permintaan->developer_id === $user->id
+            && $permintaan->status === StatusPermintaan::Dikerjakan;
     }
 
     public function tambahProgres(User $user, Permintaan $permintaan): bool

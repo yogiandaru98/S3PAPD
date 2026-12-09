@@ -25,6 +25,11 @@ class PermintaanDetailResource extends JsonResource
             'developer' => $this->developer?->nama,
             'target_tanggal' => $this->target_tanggal?->format('Y-m-d'),
             'updated_at' => $this->updated_at?->toIso8601String(),
+            'aksi' => [
+                'kerjakan' => $request->user()?->can('kerjakan', $this->resource) ?? false,
+                'tambah_progres' => $request->user()?->can('tambahProgres', $this->resource) ?? false,
+                'selesai' => $request->user()?->can('selesaikan', $this->resource) ?? false,
+            ],
             'riwayat_status' => RiwayatStatusResource::collection($this->whenLoaded('riwayatStatus')),
             'progres_pekerjaan' => $this->whenLoaded('progresPekerjaan', fn () => $this->progresPekerjaan->map(fn ($progres) => [
                 'id' => $progres->id,
