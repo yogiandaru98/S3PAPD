@@ -65,18 +65,21 @@ class PermintaanProvider extends ChangeNotifier {
   bool _loading = false;
   String? _error;
   String _statusFilter = '';
+  String _query = '';
 
   List<Permintaan> get items => List.unmodifiable(_items);
   bool get loading => _loading;
   String? get error => _error;
   String get statusFilter => _statusFilter;
+  String get query => _query;
   int get total => (_meta?['total'] as num?)?.toInt() ?? _items.length;
   int get page => (_meta?['page'] as num?)?.toInt() ?? 1;
   bool get hasMore => _items.length < total;
 
-  /// Muat halaman pertama (dipakai awal, refresh, dan ganti filter).
-  Future<void> refresh({String? status}) async {
+  /// Muat halaman pertama (dipakai awal, refresh, ganti filter, dan cari).
+  Future<void> refresh({String? status, String? query}) async {
     if (status != null) _statusFilter = status;
+    if (query != null) _query = query.trim();
     await _fetch(page: 1, reset: true);
   }
 
@@ -92,6 +95,7 @@ class PermintaanProvider extends ChangeNotifier {
     try {
       final result = await _api.permintaan(
         status: _statusFilter.isEmpty ? null : _statusFilter,
+        q: _query.isEmpty ? null : _query,
         page: page,
       );
       if (reset) _items.clear();
@@ -128,15 +132,20 @@ class PermintaanDetailProvider extends ChangeNotifier {
 
   PermintaanDetail? _detail;
   bool _loading = false;
+  bool _acting = false;
   String? _error;
+  String? _actionError;
 
   PermintaanDetail? get detail => _detail;
   bool get loading => _loading;
+  bool get acting => _acting;
   String? get error => _error;
+  String? get actionError => _actionError;
 
   Future<void> load(int id) async {
     _loading = true;
     _error = null;
+    _actionError = null;
     _detail = null;
     notifyListeners();
     try {
@@ -151,6 +160,55 @@ class PermintaanDetailProvider extends ChangeNotifier {
       _error = 'Terjadi galat tak terduga saat memuat detail.';
     }
     _loading = false;
+    notifyListeners();
+  }
+
+  Future<bool> kerjakan({String? catatan}) {
+    return _aksi(() => _api.kerjakan(_detail!.permintaan.id, catatan: catatan));
+  }
+
+  Future<bool> tambahProgres(String catatan, {int? persentase}) {
+    return _aksi(() => _api.tambahProgres(
+          _detail!.permintaan.id,
+          catatan: catatan,
+          persentase: persentase,
+        ));
+  }
+
+  Future<bool> selesaikan(String catatan) {
+    return _aksi(() => _api.selesaikan(
+          _detail!.permintaan.id,
+          catatan: catatan,
+        ));
+  }
+
+  Future<bool> _aksi(Future<PermintaanDetail> Function() jalankan) async {
+    if (_acting) return false;
+    _acting = true;
+    _actionError = null;
+    notifyListeners();
+    try {
+      _detail = await jalankan();
+      return true;
+    } on ApiException catch (e) {
+      if (e.unauthorized) {
+        await _auth.forceSessionExpired();
+      } else {
+        _actionError = e.message;
+      }
+      return false;
+    } catch (_) {
+      _actionError = 'Aksi gagal. Periksa koneksi lalu coba lagi.';
+      return false;
+    } finally {
+      _acting = false;
+      notifyListeners();
+    }
+  }
+
+  void bersihkanAksiError() {
+    if (_actionError == null) return;
+    _actionError = null;
     notifyListeners();
   }
 }

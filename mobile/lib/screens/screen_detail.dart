@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../models/models.dart';
 import '../providers/providers.dart';
 import '../providers/providers_server_permintaan.dart';
-import '../models/models.dart';
 import '../services/services.dart';
+import '../theme/app_theme.dart';
 import '../widgets/format.dart';
 import '../widgets/widgets.dart';
+import '../widgets/workflow_rail.dart';
 
-/// Layar detail permintaan: data, riwayat status, progres, lampiran.
+/// Layar detail permintaan: informasi, alur, riwayat, progres, dan aksi.
 class PermintaanDetailScreen extends StatefulWidget {
   const PermintaanDetailScreen({super.key, required this.id});
 
@@ -44,21 +47,40 @@ class _DetailBodyState extends State<_DetailBody> {
   Widget build(BuildContext context) {
     final prov = context.watch<PermintaanDetailProvider>();
     final detail = prov.detail;
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(detail?.permintaan.nomor ?? 'Detail Permintaan'),
+        title: Text(detail?.permintaan.nomor ?? 'Detail permintaan'),
+        actions: [
+          IconButton(
+            onPressed: () =>
+                context.read<PermintaanDetailProvider>().load(widget.id),
+            tooltip: 'Muat ulang',
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
       ),
-      body: prov.loading
+      body: prov.loading && detail == null
           ? const Center(child: CircularProgressIndicator())
-          : prov.error != null
+          : prov.error != null && detail == null
               ? ErrorView(
                   message: prov.error!,
-                  onRetry: () => prov.load(widget.id),
+                  onRetry: () =>
+                      context.read<PermintaanDetailProvider>().load(widget.id),
                 )
               : detail == null
                   ? const EmptyView(message: 'Data tidak tersedia.')
-                  : _DetailContent(detail: detail),
+                  : RefreshIndicator(
+                      onRefresh: () => context
+                          .read<PermintaanDetailProvider>()
+                          .load(widget.id),
+                      color: theme.colorScheme.primary,
+                      child: _DetailContent(detail: detail),
+                    ),
+      bottomNavigationBar: detail != null && detail.aksi.adaAksi
+          ? _ActionDock(detail: detail)
+          : null,
     );
   }
 }
@@ -71,93 +93,295 @@ class _DetailContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = detail.permintaan;
-    final theme = Theme.of(context);
-
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(bottom: detail.aksi.adaAksi ? 108 : 28),
       children: [
-        Card(
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(p.judul, style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    StatusBadge(
-                        label: p.statusLabel, color: statusColor(context, p.status)),
-                    if (p.prioritas != null)
-                      StatusBadge(
-                          label: p.prioritas!,
-                          color: prioritasColor(p.prioritas)),
-                    if (p.overdue)
-                      const StatusBadge(label: 'Overdue', color: Colors.red),
-                  ],
+        _DetailHero(detail: detail),
+        SectionCard(
+          title: 'Informasi permintaan',
+          icon: Icons.info_outline_rounded,
+          child: _InfoGrid(detail: detail),
+        ),
+        SectionCard(
+          title: 'Deskripsi kebutuhan',
+          icon: Icons.notes_rounded,
+          child: Text(
+            detail.deskripsi ?? 'Tidak ada deskripsi.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                  height: 1.6,
                 ),
-              ],
-            ),
           ),
         ),
         SectionCard(
-          title: 'Informasi Permintaan',
-          child: Column(
-            children: [
-              InfoRow('Nomor', p.nomor),
-              InfoRow('Jenis', p.jenisLabel),
-              InfoRow('Status', p.statusLabel),
-              InfoRow('Prioritas', p.prioritas ?? '-'),
-              InfoRow('Perangkat Daerah', p.opd),
-              InfoRow('Pemohon', detail.pemohon ?? '-'),
-              InfoRow('Developer', detail.developer ?? 'Belum ditugaskan'),
-              InfoRow(
-                'Target Tanggal',
-                formatTanggal(p.targetTanggal),
-                valueColor: p.overdue ? Colors.red : null,
-              ),
-              InfoRow('Terakhir Diperbarui', formatTanggalWib(p.updatedAt)),
-            ],
-          ),
+          title: 'Alur permintaan',
+          icon: Icons.route_outlined,
+          child: WorkflowRail(status: p.status),
         ),
-        SectionCard(title: 'Deskripsi', child: Text(detail.deskripsi ?? '-')),
-        _RiwayatSection(riwayat: detail.riwayat),
         if (detail.progres.isNotEmpty) _ProgresSection(progres: detail.progres),
+        _RiwayatSection(riwayat: detail.riwayat),
         _LampiranSection(lampiran: detail.lampiran),
       ],
     );
   }
 }
 
-class _RiwayatSection extends StatelessWidget {
-  const _RiwayatSection({required this.riwayat});
+class _DetailHero extends StatelessWidget {
+  const _DetailHero({required this.detail});
 
-  final List<RiwayatStatus> riwayat;
+  final PermintaanDetail detail;
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
-      title: 'Riwayat Status',
-      child: riwayat.isEmpty
-          ? const Text('Belum ada riwayat status.')
-          : Column(
-              children: [
-                for (var i = 0; i < riwayat.length; i++)
-                  TimelineTile(
-                    isFirst: i == 0,
-                    isLast: i == riwayat.length - 1,
-                    color: statusColor(context, riwayat[i].statusKe),
-                    title: riwayat[i].statusKeLabel,
-                    subtitle: riwayat[i].catatan ?? '',
-                    time: riwayat[i].user == '-'
-                        ? formatTanggalWib(riwayat[i].waktu)
-                        : '${riwayat[i].user} - ${formatTanggalWib(riwayat[i].waktu)}',
-                  ),
-              ],
+    final p = detail.permintaan;
+    final target = formatTanggal(p.targetTanggal);
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.navy950, AppColors.navy900, AppColors.navy700],
+        ),
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy950.withValues(alpha: .2),
+            blurRadius: 28,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -50,
+            top: -60,
+            child: Container(
+              width: 180,
+              height: 180,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.cyan400.withValues(alpha: .15),
+              ),
             ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    p.nomor,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .62),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (p.overdue)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger.withValues(alpha: .24),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: const Color(0xFFFCA5A5).withValues(alpha: .45),
+                        ),
+                      ),
+                      child: const Text(
+                        'Melewati target',
+                        style: TextStyle(
+                          color: Color(0xFFFFE4E6),
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                p.judul,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 23,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.7,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _HeroPill(
+                    label: p.statusLabel,
+                    color: statusColor(context, p.status),
+                  ),
+                  if (p.prioritas != null)
+                    _HeroPill(
+                      label: p.prioritas!,
+                      color: prioritasColor(p.prioritas),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Icon(
+                    Icons.event_outlined,
+                    size: 14,
+                    color: Colors.white.withValues(alpha: .62),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Target $target',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .72),
+                      fontSize: 10.5,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Icon(
+                    Icons.person_outline_rounded,
+                    size: 14,
+                    color: Colors.white.withValues(alpha: .62),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      detail.developer ?? 'Belum ditugaskan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .72),
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroPill extends StatelessWidget {
+  const _HeroPill({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: .16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoGrid extends StatelessWidget {
+  const _InfoGrid({required this.detail});
+
+  final PermintaanDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = detail.permintaan;
+    final items = [
+      ('Jenis', p.jenisLabel),
+      ('Perangkat daerah', p.opd),
+      ('Pemohon', detail.pemohon ?? '-'),
+      ('Developer', detail.developer ?? 'Belum ditugaskan'),
+      ('Target tanggal', formatTanggal(p.targetTanggal)),
+      ('Diperbarui', formatTanggalWib(p.updatedAt)),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final satuKolom = constraints.maxWidth < 290;
+        final lebar =
+            satuKolom ? constraints.maxWidth : (constraints.maxWidth - 16) / 2;
+        return Wrap(
+          spacing: 16,
+          runSpacing: 14,
+          children: [
+            for (final (label, value) in items)
+              SizedBox(
+                width: lebar,
+                child: _InfoCell(label: label, value: value),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _InfoCell extends StatelessWidget {
+  const _InfoCell({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontSize: 10,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -171,39 +395,106 @@ class _ProgresSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SectionCard(
-      title: 'Progres Pekerjaan',
+      title: 'Progres pekerjaan',
+      icon: Icons.trending_up_rounded,
+      trailing: Text(
+        '${progres.length} catatan',
+        style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
+      ),
       child: Column(
         children: [
-          for (final g in progres)
+          for (var i = 0; i < progres.length; i++)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding:
+                  EdgeInsets.only(bottom: i == progres.length - 1 ? 0 : 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (g.persentase != null)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: LinearProgressIndicator(
-                            value: (g.persentase ?? 0) / 100,
-                            minHeight: 6,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          progres[i].user,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: 11.5,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Text('${g.persentase}%'),
-                      ],
-                    ),
-                  if (g.persentase != null) const SizedBox(height: 6),
-                  Text(g.catatan),
+                      ),
+                      if (progres[i].persentase != null)
+                        Text(
+                          '${progres[i].persentase}%',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontSize: 10,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
                   Text(
-                    '${g.user} - ${formatTanggalWib(g.createdAt)}',
-                    style: theme.textTheme.bodySmall,
+                    progres[i].catatan,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11.5,
+                      height: 1.45,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  if (progres[i].persentase != null) ...[
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: (progres[i].persentase ?? 0) / 100,
+                        minHeight: 5,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                    formatTanggalWib(progres[i].createdAt),
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 9.5),
                   ),
                 ],
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+class _RiwayatSection extends StatelessWidget {
+  const _RiwayatSection({required this.riwayat});
+
+  final List<RiwayatStatus> riwayat;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      title: 'Riwayat status',
+      icon: Icons.history_rounded,
+      trailing: Text(
+        '${riwayat.length} catatan',
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
+      ),
+      child: riwayat.isEmpty
+          ? const Text('Belum ada riwayat status.')
+          : Column(
+              children: [
+                for (var i = 0; i < riwayat.length; i++)
+                  TimelineTile(
+                    isFirst: i == 0,
+                    isLast: i == riwayat.length - 1,
+                    color: statusColor(context, riwayat[i].statusKe),
+                    title: riwayat[i].statusKeLabel,
+                    subtitle: [
+                      if (riwayat[i].user != '-') riwayat[i].user,
+                      if (riwayat[i].catatan != null) riwayat[i].catatan!,
+                    ].join(' · '),
+                    time: formatTanggalWib(riwayat[i].waktu),
+                  ),
+              ],
+            ),
     );
   }
 }
@@ -218,23 +509,569 @@ class _LampiranSection extends StatelessWidget {
     final theme = Theme.of(context);
     return SectionCard(
       title: 'Lampiran',
+      icon: Icons.attach_file_rounded,
+      trailing: Text(
+        '${lampiran.length} file',
+        style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
+      ),
       child: lampiran.isEmpty
           ? Text(
-              'Tidak ada lampiran.',
+              'Tidak ada lampiran dari pemohon.',
               style: theme.textTheme.bodySmall,
             )
           : Column(
               children: [
-                for (final l in lampiran)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    leading: const Icon(Icons.attach_file),
-                    title: Text(l.namaFile, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text('${l.tipe} - ${l.ukuranLabel}'),
+                for (final file in lampiran)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.description_outlined,
+                            size: 17,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                file.namaFile,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                              Text(
+                                '${file.tipe} · ${file.ukuranLabel}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 9.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                const SizedBox(height: 4),
+                Text(
+                  'Unduhan lampiran tersedia melalui web S3PAPD.',
+                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 9.5),
+                ),
               ],
             ),
+    );
+  }
+}
+
+class _ActionDock extends StatelessWidget {
+  const _ActionDock({required this.detail});
+
+  final PermintaanDetail detail;
+
+  Future<void> _mulai(BuildContext context) async {
+    final berhasil = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ChangeNotifierProvider.value(
+        value: context.read<PermintaanDetailProvider>(),
+        child: const _StartSheet(),
+      ),
+    );
+    if (berhasil == true && context.mounted) {
+      _sukses(context, 'Permintaan mulai dikerjakan.');
+    }
+  }
+
+  Future<void> _progres(BuildContext context) async {
+    final berhasil = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ChangeNotifierProvider.value(
+        value: context.read<PermintaanDetailProvider>(),
+        child: const _ProgressSheet(),
+      ),
+    );
+    if (berhasil == true && context.mounted) {
+      _sukses(context, 'Progres berhasil dicatat.');
+    }
+  }
+
+  Future<void> _selesai(BuildContext context) async {
+    final berhasil = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ChangeNotifierProvider.value(
+        value: context.read<PermintaanDetailProvider>(),
+        child: const _FinishSheet(),
+      ),
+    );
+    if (berhasil == true && context.mounted) {
+      _sukses(context, 'Permintaan telah diselesaikan.');
+    }
+  }
+
+  void _sukses(BuildContext context, String pesan) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final aksi = detail.aksi;
+    final adaDua = aksi.tambahProgres && aksi.selesai;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+          16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          top: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+      ),
+      child: Row(
+        children: [
+          if (aksi.kerjakan)
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _mulai(context),
+                icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                label: const Text(
+                  'Kerjakan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          if (adaDua) ...[
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _progres(context),
+                icon: const Icon(Icons.percent_rounded, size: 18),
+                label: const Text(
+                  'Progres',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _selesai(context),
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: const Text(
+                  'Selesai',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ] else if (aksi.tambahProgres)
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _progres(context),
+                icon: const Icon(Icons.percent_rounded, size: 18),
+                label: const Text(
+                  'Tambah progres',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            )
+          else if (aksi.selesai)
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _selesai(context),
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: const Text(
+                  'Tandai selesai',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StartSheet extends StatefulWidget {
+  const _StartSheet();
+
+  @override
+  State<_StartSheet> createState() => _StartSheetState();
+}
+
+class _StartSheetState extends State<_StartSheet> {
+  final _ctrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _kirim() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final prov = context.read<PermintaanDetailProvider>();
+    final ok = await prov.kerjakan(catatan: _ctrl.text.trim());
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = prov.actionError ?? 'Aksi gagal. Coba lagi.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Mulai kerjakan', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              'Status berubah menjadi Dikerjakan. Tambahkan catatan bila perlu.',
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+            ),
+            const SizedBox(height: 16),
+            if (_error != null) ...[
+              _SheetError(message: _error!),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _ctrl,
+              minLines: 2,
+              maxLines: 4,
+              maxLength: 1000,
+              decoration: const InputDecoration(
+                labelText: 'Catatan (opsional)',
+                hintText: 'Rencana atau hal yang perlu diketahui...',
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: _saving ? null : _kirim,
+              child: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Mulai kerjakan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgressSheet extends StatefulWidget {
+  const _ProgressSheet();
+
+  @override
+  State<_ProgressSheet> createState() => _ProgressSheetState();
+}
+
+class _ProgressSheetState extends State<_ProgressSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _catatanCtrl = TextEditingController();
+  final _persenCtrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _catatanCtrl.dispose();
+    _persenCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _kirim() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final persen = _persenCtrl.text.trim().isEmpty
+        ? null
+        : int.tryParse(_persenCtrl.text.trim());
+    final prov = context.read<PermintaanDetailProvider>();
+    final ok = await prov.tambahProgres(
+      _catatanCtrl.text.trim(),
+      persentase: persen,
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = prov.actionError ?? 'Aksi gagal. Coba lagi.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Tambah progres', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                'Catatan ini masuk ke riwayat pekerjaan.',
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+              ),
+              const SizedBox(height: 16),
+              if (_error != null) ...[
+                _SheetError(message: _error!),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                controller: _catatanCtrl,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 2000,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan progres',
+                  hintText: 'Apa yang sudah selesai?',
+                ),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Catatan progres wajib diisi.'
+                    : null,
+              ),
+              const SizedBox(height: 4),
+              TextFormField(
+                controller: _persenCtrl,
+                keyboardType: TextInputType.number,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Persentase (opsional)',
+                  suffixText: '%',
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return null;
+                  final n = int.tryParse(v.trim());
+                  if (n == null || n < 0 || n > 100) {
+                    return 'Masukkan angka 0 sampai 100.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: _saving ? null : _kirim,
+                child: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Simpan progres'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FinishSheet extends StatefulWidget {
+  const _FinishSheet();
+
+  @override
+  State<_FinishSheet> createState() => _FinishSheetState();
+}
+
+class _FinishSheetState extends State<_FinishSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _ctrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _kirim() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final prov = context.read<PermintaanDetailProvider>();
+    final ok = await prov.selesaikan(_ctrl.text.trim());
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = prov.actionError ?? 'Aksi gagal. Coba lagi.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Tandai selesai', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                'Permintaan akan masuk ke status akhir Selesai.',
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+              ),
+              const SizedBox(height: 16),
+              if (_error != null) ...[
+                _SheetError(message: _error!),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                controller: _ctrl,
+                minLines: 3,
+                maxLines: 5,
+                maxLength: 2000,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan penyelesaian',
+                  hintText: 'Ringkas hasil dan pengujian...',
+                ),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Catatan penyelesaian wajib diisi.'
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _saving ? null : _kirim,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.check_rounded, size: 18),
+                label: Text(_saving ? 'Menyimpan...' : 'Tandai selesai'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetError extends StatelessWidget {
+  const _SheetError({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.error_outline_rounded,
+            size: 17,
+            color: theme.colorScheme.onErrorContainer,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              message,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onErrorContainer,
+                fontSize: 11,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

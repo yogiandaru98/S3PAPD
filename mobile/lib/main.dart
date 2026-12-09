@@ -4,8 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'providers/providers.dart';
 import 'providers/providers_server_permintaan.dart';
+import 'providers/theme_provider.dart';
 import 'screens/screens.dart';
 import 'services/services.dart';
+import 'theme/app_theme.dart';
+import 'widgets/brand_mark.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -23,6 +26,7 @@ void main() async {
       Provider<ServerConfigService>.value(value: config),
       Provider<ApiService>.value(value: api),
       ChangeNotifierProvider(create: (_) => ServerProvider(config, api)),
+      ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
       ChangeNotifierProvider(create: (_) => AuthProvider(api, storage)),
       ChangeNotifierProvider(
         create: (ctx) => PermintaanProvider(
@@ -40,17 +44,14 @@ class S3PapdApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tema = context.watch<ThemeProvider>();
     return MaterialApp(
       navigatorKey: navigatorKey,
       title: 'S3PAPD',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0D5E3C)),
-        useMaterial3: true,
-        inputDecorationTheme: const InputDecorationTheme(
-          isDense: true,
-        ),
-      ),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: tema.mode,
       home: const AuthGate(),
     );
   }
@@ -83,7 +84,20 @@ class _AuthGateState extends State<AuthGate> {
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  BrandMark(size: 56),
+                  SizedBox(height: 20),
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                ],
+              ),
+            ),
           );
         }
         if (auth.sessionExpired && !auth.isAuthenticated) {

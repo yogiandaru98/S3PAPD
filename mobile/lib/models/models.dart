@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../services/services.dart';
+
 /// Pengguna yang terautentikasi (dari /api/login dan /api/me).
 class User {
   const User({
@@ -116,6 +117,7 @@ class PermintaanDetail {
     required this.riwayat,
     required this.progres,
     required this.lampiran,
+    this.aksi = const AksiPermintaan.none(),
   });
 
   factory PermintaanDetail.fromJson(Map<String, dynamic> json) {
@@ -136,6 +138,11 @@ class PermintaanDetail {
       riwayat: riwayat,
       progres: progres,
       lampiran: lampiran,
+      aksi: AksiPermintaan.fromJson(
+        json['aksi'] is Map<String, dynamic>
+            ? json['aksi'] as Map<String, dynamic>
+            : const {},
+      ),
     );
   }
 
@@ -146,6 +153,32 @@ class PermintaanDetail {
   final List<RiwayatStatus> riwayat;
   final List<Progres> progres;
   final List<Lampiran> lampiran;
+  final AksiPermintaan aksi;
+}
+
+/// Izin aksi yang dihitung server untuk pengguna yang sedang login.
+class AksiPermintaan {
+  const AksiPermintaan({
+    this.kerjakan = false,
+    this.tambahProgres = false,
+    this.selesai = false,
+  });
+
+  const AksiPermintaan.none() : this();
+
+  factory AksiPermintaan.fromJson(Map<String, dynamic> json) {
+    return AksiPermintaan(
+      kerjakan: json['kerjakan'] == true,
+      tambahProgres: json['tambah_progres'] == true,
+      selesai: json['selesai'] == true,
+    );
+  }
+
+  final bool kerjakan;
+  final bool tambahProgres;
+  final bool selesai;
+
+  bool get adaAksi => kerjakan || tambahProgres || selesai;
 }
 
 /// Satu baris riwayat status (immutable di server).
@@ -262,7 +295,8 @@ class ApiException implements Exception {
     return ApiException(ApiService.networkErrorMessage(type));
   }
 
-  factory ApiException.fromResponse(int? statusCode, Map<String, dynamic>? body) {
+  factory ApiException.fromResponse(
+      int? statusCode, Map<String, dynamic>? body) {
     final message = body?['message'] as String? ?? defaultMessage(statusCode);
     return ApiException(message, statusCode: statusCode);
   }

@@ -31,6 +31,11 @@ class FakeApiService extends ApiService {
   PermintaanListResult? listResult;
   Object? listError;
   User? meResponse;
+  PermintaanDetail? detailResponse;
+  PermintaanDetail? actionResponse;
+  Object? actionError;
+  String? catatanTerakhir;
+  int? persentaseTerakhir;
 
   @override
   Future<LoginResponse> login(String username, String password) async {
@@ -41,6 +46,7 @@ class FakeApiService extends ApiService {
   @override
   Future<PermintaanListResult> permintaan({
     String? status,
+    String? q,
     int page = 1,
     int perPage = 10,
   }) async {
@@ -50,24 +56,77 @@ class FakeApiService extends ApiService {
 
   @override
   Future<User> me() async {
-    if (meResponse == null) throw ApiException('Tidak ada sesi', statusCode: 401);
+    if (meResponse == null) {
+      throw ApiException('Tidak ada sesi', statusCode: 401);
+    }
     return meResponse!;
+  }
+
+  @override
+  Future<PermintaanDetail> permintaanDetail(int id) async {
+    if (detailResponse == null) {
+      throw ApiException('Tidak ditemukan', statusCode: 404);
+    }
+    return detailResponse!;
+  }
+
+  @override
+  Future<PermintaanDetail> kerjakan(int id, {String? catatan}) async {
+    catatanTerakhir = catatan;
+    if (actionError != null) throw actionError!;
+    return actionResponse!;
+  }
+
+  @override
+  Future<PermintaanDetail> tambahProgres(
+    int id, {
+    required String catatan,
+    int? persentase,
+  }) async {
+    catatanTerakhir = catatan;
+    persentaseTerakhir = persentase;
+    if (actionError != null) throw actionError!;
+    return actionResponse!;
+  }
+
+  @override
+  Future<PermintaanDetail> selesaikan(int id, {required String catatan}) async {
+    catatanTerakhir = catatan;
+    if (actionError != null) throw actionError!;
+    return actionResponse!;
   }
 }
 
-Permintaan contohPermintaan() {
-  return const Permintaan(
+Permintaan contohPermintaan({String status = 'diajukan'}) {
+  return Permintaan(
     id: 1,
     nomor: 'REQ-2026-0001',
     judul: 'Contoh',
     jenis: 'aplikasi_baru',
     jenisLabel: 'Aplikasi Baru',
-    status: 'diajukan',
-    statusLabel: 'Diajukan',
+    status: status,
+    statusLabel: status,
     prioritas: null,
     opd: 'Dinas Contoh A',
     targetTanggal: '2027-01-01',
     updatedAt: null,
+  );
+}
+
+PermintaanDetail contohDetail({String status = 'disetujui'}) {
+  return PermintaanDetail(
+    permintaan: contohPermintaan(status: status),
+    deskripsi: 'Deskripsi contoh.',
+    pemohon: 'Operator',
+    developer: 'Developer Satu',
+    riwayat: const [],
+    progres: const [],
+    lampiran: const [],
+    aksi: AksiPermintaan(
+      kerjakan: status == 'disetujui',
+      tambahProgres: status == 'dikerjakan',
+      selesai: status == 'dikerjakan',
+    ),
   );
 }
 
@@ -111,7 +170,8 @@ void main() {
     });
 
     test('login gagal menyimpan pesan Indonesia', () async {
-      api.loginError = ApiException('Username/email atau password salah.', statusCode: 401);
+      api.loginError =
+          ApiException('Username/email atau password salah.', statusCode: 401);
       final auth = AuthProvider(api, storage);
 
       final berhasil = await auth.login('admin', 'salah');
@@ -151,6 +211,70 @@ void main() {
       expect(auth.isAuthenticated, isFalse);
       expect(storage.token, isNull);
       expect(provider.items, isEmpty);
+    });
+  });
+
+  group('PermintaanDetailProvider aksi', () {
+    test('load mengisi izin aksi dari server', () async {
+      api.detailResponse = contohDetail(status: 'disetujui');
+      final auth = AuthProvider(api, storage);
+      final provider = PermintaanDetailProvider(api, auth);
+
+      await provider.load(1);
+
+      expect(provider.detail, isNotNull);
+      expect(provider.detail!.aksi.kerjakan, isTrue);
+      expect(provider.detail!.aksi.selesai, isFalse);
+      expect(provider.error, isNull);
+    });
+
+    test('kerjakan sukses memperbarui detail dan mengirim catatan', () async {
+      api.detailResponse = contohDetail(status: 'disetujui');
+      api.actionResponse = contohDetail(status: 'dikerjakan');
+      final auth = AuthProvider(api, storage);
+      final provider = PermintaanDetailProvider(api, auth);
+      await provider.load(1);
+
+      final ok = await provider.kerjakan(catatan: 'Mulai hari ini.');
+
+      expect(ok, isTrue);
+      expect(provider.detail!.permintaan.status, 'dikerjakan');
+      expect(provider.detail!.aksi.tambahProgres, isTrue);
+      expect(api.catatanTerakhir, 'Mulai hari ini.');
+      expect(provider.actionError, isNull);
+    });
+
+    test('kegagalan aksi menyimpan pesan tanpa menghapus detail', () async {
+      api.detailResponse = contohDetail(status: 'disetujui');
+      api.actionError = ApiException(
+        'Catatan penyelesaian wajib diisi.',
+        statusCode: 422,
+      );
+      final auth = AuthProvider(api, storage);
+      final provider = PermintaanDetailProvider(api, auth);
+      await provider.load(1);
+
+      final ok = await provider.kerjakan(catatan: 'Catatan uji.');
+
+      expect(ok, isFalse);
+      expect(provider.actionError, contains('wajib diisi'));
+      expect(provider.detail!.permintaan.status, 'disetujui');
+      expect(provider.acting, isFalse);
+    });
+
+    test('tambahProgres mengirim persentase', () async {
+      api.detailResponse = contohDetail(status: 'dikerjakan');
+      api.actionResponse = contohDetail(status: 'dikerjakan');
+      final auth = AuthProvider(api, storage);
+      final provider = PermintaanDetailProvider(api, auth);
+      await provider.load(1);
+
+      final ok =
+          await provider.tambahProgres('Peta terpasang.', persentase: 60);
+
+      expect(ok, isTrue);
+      expect(api.persentaseTerakhir, 60);
+      expect(api.catatanTerakhir, 'Peta terpasang.');
     });
   });
 

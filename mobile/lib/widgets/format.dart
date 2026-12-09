@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// Format tanggal Indonesia: `dd MMM yyyy HH:mm` + WIB.
 String formatTanggalWib(String? iso) {
   if (iso == null || iso.isEmpty) return '-';
@@ -22,40 +24,29 @@ String formatTanggal(String? iso) {
 }
 
 const _bulan = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
 ];
 
-/// Warna badge status sesuai desain sistem.
-Color statusColor(BuildContext context, String status) {
-  switch (status) {
-    case 'diajukan':
-      return Colors.blueGrey;
-    case 'diverifikasi':
-      return Colors.blue;
-    case 'ditolak':
-      return Colors.red;
-    case 'disetujui':
-      return Colors.indigo;
-    case 'dikerjakan':
-      return Colors.orange;
-    case 'selesai':
-      return Colors.green;
-    default:
-      return Theme.of(context).colorScheme.outline;
-  }
-}
+/// Warna badge status sesuai token desain.
+Color statusColor(BuildContext context, String status) =>
+    AppTheme.statusColor(status, context);
 
 /// Warna badge prioritas.
-Color prioritasColor(String? prioritas) {
-  switch (prioritas) {
-    case 'tinggi':
-      return Colors.red;
-    case 'sedang':
-      return Colors.amber.shade800;
-    case 'rendah':
-      return Colors.teal;
-    default:
-      return Colors.grey;
-  }
-}
+Color prioritasColor(String? prioritas) => AppTheme.priorityColor(prioritas);
+
+/// Warna latar lembut badge status.
+Color statusSoft(String status) => AppTheme.statusSoft(status);
+
+/// Warna latar lembut badge prioritas.
+Color prioritasSoft(String? prioritas) => AppTheme.prioritySoft(prioritas);

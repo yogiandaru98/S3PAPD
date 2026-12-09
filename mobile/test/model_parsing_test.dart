@@ -15,7 +15,10 @@ void main() {
         'email': 'admin@diskominfo.test',
         'peran': 'admin',
         'peran_label': 'Admin Diskominfo',
-        'perangkat_daerah': {'id': 1, 'nama': 'Dinas Komunikasi dan Informatika'},
+        'perangkat_daerah': {
+          'id': 1,
+          'nama': 'Dinas Komunikasi dan Informatika'
+        },
       });
       expect(user.id, 1);
       expect(user.nama, 'Admin Diskominfo');
@@ -208,6 +211,26 @@ void main() {
       expect(detail.lampiran, isEmpty);
       expect(detail.deskripsi, isNull);
       expect(detail.developer, isNull);
+      expect(detail.aksi.adaAksi, isFalse);
+    });
+
+    test('aksi developer dipetakan dari server', () {
+      final detail = PermintaanDetail.fromJson({
+        'id': 1,
+        'nomor': 'REQ-2026-0001',
+        'judul': 'Portal',
+        'jenis': 'aplikasi_baru',
+        'status': 'dikerjakan',
+        'aksi': {
+          'kerjakan': false,
+          'tambah_progres': true,
+          'selesai': true,
+        },
+      });
+      expect(detail.aksi.kerjakan, isFalse);
+      expect(detail.aksi.tambahProgres, isTrue);
+      expect(detail.aksi.selesai, isTrue);
+      expect(detail.aksi.adaAksi, isTrue);
     });
   });
 
@@ -226,13 +249,16 @@ void main() {
 
   group('ApiException', () {
     test('defaultMessage per kode status', () {
-      expect(ApiException.defaultMessage(401).contains('Sesi berakhir'), isTrue);
+      expect(
+          ApiException.defaultMessage(401).contains('Sesi berakhir'), isTrue);
       expect(ApiException.defaultMessage(403).contains('tidak berhak'), isTrue);
-      expect(ApiException.defaultMessage(404).contains('tidak ditemukan'), isTrue);
+      expect(
+          ApiException.defaultMessage(404).contains('tidak ditemukan'), isTrue);
     });
 
     test('fromResponse memakai message server bila ada', () {
-      final e = ApiException.fromResponse(422, {'message': 'Data tidak valid.'});
+      final e =
+          ApiException.fromResponse(422, {'message': 'Data tidak valid.'});
       expect(e.message, 'Data tidak valid.');
       expect(e.unauthorized, isFalse);
     });
@@ -255,7 +281,8 @@ void main() {
     });
 
     test('isValidUrl menerima http/https dan menolak skema lain', () {
-      expect(ServerConfigService.isValidUrl('http://10.0.2.2:8000/api'), isTrue);
+      expect(
+          ServerConfigService.isValidUrl('http://10.0.2.2:8000/api'), isTrue);
       expect(ServerConfigService.isValidUrl('https://api.example.com'), isTrue);
       expect(ServerConfigService.isValidUrl('ftp://example.com'), isFalse);
       expect(ServerConfigService.isValidUrl('10.0.2.2:8000'), isFalse);
