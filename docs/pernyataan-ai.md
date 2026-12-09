@@ -10,10 +10,10 @@ Alat AI yang dipakai: **OMP coding agent (Orca), model DeepSeek/Claude-compatibl
 | `backend/database/migrations`, `Models`, `Enums` | Membuat skema relasional, enum, relasi, dan aturan integritas | `php artisan migrate:fresh --seed`; cek jumlah status/OPD/developer di MySQL |
 | `backend/app/Services/StatusTransitionService.php` | Membuat satu service transisi + transaksi + riwayat | Feature test state machine: transisi sah, 422, 403, catatan wajib, history immutable |
 | `backend/app/Http/Controllers`, `Policies`, `Requests` | Membuat RBAC web/API dan validasi | Feature test RBAC + curl 401/403/404/422; review policy per peran |
-| `backend/resources/views`, `public/vendor` | Membuat tampilan Blade responsif dan aset lokal | Login web, dashboard, daftar, detail, form, dan aksi diuji via curl/browser |
-| `backend/tests/Feature` | Membuat feature test | `php artisan test` — 40 test, 166 assertion lulus |
-| `docs/postman_collection.json` | Membuat koleksi Postman + test script | `newman run` — 11 request, 27 assertion, 0 failure |
-| `mobile/` (Flutter) | Membuat layer model/service/provider/screen, manifest, test, dan build APK | `flutter test` 25 test lulus; `flutter build apk --release` sukses; APK 49,6 MB `minSdk 29` |
+| `backend/resources/views`, `public/assets`, `public/vendor` | Merancang sistem desain (token warna/tipografi, komponen Blade, rail alur status, tema gelap) dan tampilan Blade responsif | Login, dashboard, daftar, detail, form, dan aksi diuji di browser pada 360/1440 px tema terang dan gelap; screenshot tersimpan di `docs/screenshots` |
+| `backend/tests/Feature` | Membuat feature test | `php artisan test` — 46 test, 200 assertion lulus |
+| `docs/postman_collection.json` | Membuat koleksi Postman + test script | `newman run` — 16 request, 33 assertion, 0 failure |
+| `mobile/` (Flutter) | Membuat layer model/service/provider/screen, tema terang/gelap, aksi developer, test, dan build APK | `flutter test` 30 test lulus; `flutter build apk --release` sukses; APK 50,2 MB `minSdk 29`; login, daftar, detail, dan catat progres diverifikasi di emulator |
 
 Saya menyatakan memahami seluruh kode yang saya serahkan dan sanggup menjelaskan serta mengubahnya tanpa bantuan AI.
 

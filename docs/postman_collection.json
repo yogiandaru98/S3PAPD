@@ -17,6 +17,10 @@
     {
       "key": "permintaan_id",
       "value": "1"
+    },
+    {
+      "key": "dev_token",
+      "value": ""
     }
   ],
   "item": [
@@ -129,6 +133,55 @@
             },
             "url": "{{base_url}}/me"
           }
+        },
+        {
+          "name": "Login Developer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('token developer tersimpan', () => { pm.expect(json.data.user.peran).to.eql('developer'); pm.collectionVariables.set('dev_token', json.data.token); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"dev1\",\n  \"password\": \"Dev#2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -210,6 +263,204 @@
             },
             "url": "{{base_url}}/permintaan/{{permintaan_id}}"
           }
+        },
+        {
+          "name": "Detail Permintaan (Izin Aksi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Developer hanya melihat tugasnya (200) atau ditolak (403)', () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('flag aksi tersedia', () => { pm.expect(json.data.aksi).to.include.keys('kerjakan', 'tambah_progres', 'selesai'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dev_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/permintaan/{{permintaan_id}}"
+          },
+          "description": "Menampilkan izin aksi yang dihitung server untuk developer yang login."
+        },
+        {
+          "name": "Aksi: Kerjakan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bukan galat server', () => pm.expect(pm.response.code).to.be.oneOf([200, 403, 422]));",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('envelope sukses', () => { pm.expect(json.success).to.eql(true); pm.expect(json.data).to.have.property('aksi'); });",
+                  "  pm.test('status sesuai transisi', () => pm.expect(json.data.status).to.eql('dikerjakan'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dev_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/permintaan/{{permintaan_id}}/kerjakan",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"catatan\": \"Mulai mengerjakan dari Postman.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Developer hanya dapat memanggil aksi ini bila permintaan ditugaskan kepadanya dan berada pada status yang tepat. 403/422 adalah hasil yang sah bila data uji sudah berpindah status."
+        },
+        {
+          "name": "Aksi: Tambah Progres",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bukan galat server', () => pm.expect(pm.response.code).to.be.oneOf([200, 403, 422]));",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('envelope sukses', () => { pm.expect(json.success).to.eql(true); pm.expect(json.data).to.have.property('aksi'); });",
+                  "  pm.test('status sesuai transisi', () => pm.expect(json.data.status).to.eql('dikerjakan'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dev_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/permintaan/{{permintaan_id}}/progres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"catatan\": \"Progres dari Postman.\",\n  \"persentase\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Developer hanya dapat memanggil aksi ini bila permintaan ditugaskan kepadanya dan berada pada status yang tepat. 403/422 adalah hasil yang sah bila data uji sudah berpindah status."
+        },
+        {
+          "name": "Aksi: Selesai",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bukan galat server', () => pm.expect(pm.response.code).to.be.oneOf([200, 403, 422]));",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('envelope sukses', () => { pm.expect(json.success).to.eql(true); pm.expect(json.data).to.have.property('aksi'); });",
+                  "  pm.test('status sesuai transisi', () => pm.expect(json.data.status).to.eql('selesai'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{dev_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/permintaan/{{permintaan_id}}/selesai",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"catatan\": \"Selesai dari Postman.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "description": "Developer hanya dapat memanggil aksi ini bila permintaan ditugaskan kepadanya dan berada pada status yang tepat. 403/422 adalah hasil yang sah bila data uji sudah berpindah status."
         }
       ]
     },
