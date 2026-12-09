@@ -1,136 +1,263 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard')
+@section('title', 'Ringkasan')
+
+@php
+    $labelStatus = \App\Enums\StatusPermintaan::options();
+    $totalSemua = array_sum($ringkasan);
+    $namaDepan = explode(' ', trim(auth()->user()->nama))[0];
+    $jam = (int) now()->format('H');
+    $salam = $jam < 11 ? 'Selamat pagi' : ($jam < 15 ? 'Selamat siang' : ($jam < 18 ? 'Selamat sore' : 'Selamat malam'));
+@endphp
 
 @section('content')
-    @php
-        $labelStatus = \App\Enums\StatusPermintaan::options();
-        $warnaStatus = [];
-        foreach (\App\Enums\StatusPermintaan::cases() as $status) {
-            $warnaStatus[$status->value] = $status->warna();
-        }
-    @endphp
-
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-            <h1 class="h4 mb-0">Dashboard</h1>
-            <p class="text-muted small mb-0">Ringkasan permintaan sesuai hak akses Anda.</p>
+    <div class="page-heading">
+        <div class="page-heading__main">
+            <p class="context-line">{{ $salam }}, {{ $namaDepan }}<span class="dot">·</span>{{ now()->translatedFormat('l, j F Y') }}</p>
+            <h1 class="page-title">Ringkasan permintaan aplikasi</h1>
+            <p class="page-lede">
+                @if(auth()->user()->isAdmin())
+                    Pantau antrean verifikasi, beban developer, dan permintaan yang melewati target tanggal.
+                @elseif(auth()->user()->isDeveloper())
+                    Permintaan yang ditugaskan kepada Anda beserta tenggat terdekat.
+                @else
+                    Status usulan dari {{ auth()->user()->perangkatDaerah?->nama ?? 'perangkat daerah Anda' }}.
+                @endif
+            </p>
         </div>
-        @if(auth()->user()->isOperator())
-            <a href="{{ route('permintaan.create') }}" class="btn btn-primary btn-sm">+ Ajukan Permintaan</a>
-        @endif
+        <div class="page-actions">
+            <a href="{{ route('permintaan.index') }}" class="btn btn-outline-secondary">
+                <x-icon name="inbox" :size="16" /> Semua permintaan
+            </a>
+            @if(auth()->user()->isOperator())
+                <a href="{{ route('permintaan.create') }}" class="btn btn-primary">
+                    <x-icon name="plus" :size="16" /> Ajukan permintaan
+                </a>
+            @endif
+        </div>
     </div>
 
-    <div class="row g-2 g-md-3 mb-3">
-        @foreach($ringkasan as $status => $jumlah)
-            <div class="col-6 col-md-4 col-xl-2">
-                <div class="card stat-card h-100">
-                    <div class="card-body py-3">
-                        <div class="text-muted small">{{ $labelStatus[$status] ?? $status }}</div>
-                        <div class="fs-3 fw-semibold">{{ $jumlah }}</div>
-                        <span class="badge text-bg-{{ $warnaStatus[$status] ?? 'secondary' }}">{{ $status }}</span>
-                    </div>
+    <section class="panel status-overview" aria-labelledby="status-overview-title">
+        <div class="panel__body">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <div>
+                    <h2 id="status-overview-title" class="section-label">Sebaran status</h2>
+                    <p style="margin-top:4px; font-size:20px; font-weight:800; letter-spacing:-.04em;" class="num">
+                        {{ $totalSemua }} permintaan
+                        @if($terlambat > 0)
+                            <span class="status-badge status-badge--ditolak" style="vertical-align:2px;">
+                                <span class="status-badge__dot" aria-hidden="true"></span>{{ $terlambat }} terlambat
+                            </span>
+                        @endif
+                    </p>
                 </div>
+                <a href="{{ route('permintaan.index') }}" class="refresh-link">
+                    Lihat daftar <x-icon name="arrow-right" :size="13" />
+                </a>
             </div>
-        @endforeach
-    </div>
 
-    <div class="row g-3 mb-3">
-        <div class="col-12 col-md-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Terlambat dari target</div>
-                    <div class="fs-3 fw-semibold text-danger">{{ $terlambat }}</div>
-                    <div class="small text-muted">Target tanggal sudah lewat dan belum selesai/ditolak.</div>
-                </div>
+            <div class="status-rail">
+                @foreach($ringkasan as $status => $jumlah)
+                    <a class="status-rail__item" href="{{ route('permintaan.index', ['status' => $status]) }}">
+                        <span class="status-rail__value num">{{ $jumlah }}</span>
+                        <span class="status-rail__label">{{ $labelStatus[$status] ?? $status }}</span>
+                        <span class="status-rail__bar" aria-hidden="true">
+                            <span class="status-rail__bar-seg status-rail__bar-seg--{{ $status }}"
+                                  style="width: {{ $totalSemua > 0 ? max(4, round($jumlah / $totalSemua * 100)) : 0 }}%"></span>
+                        </span>
+                    </a>
+                @endforeach
             </div>
         </div>
+    </section>
+
+    <div class="metric-grid">
+        <div class="metric">
+            <div class="metric__copy">
+                <span class="metric__label">Melewati target tanggal</span>
+                <span class="metric__value num {{ $terlambat > 0 ? 'metric__value--danger' : '' }}">{{ $terlambat }}</span>
+                <span class="metric__note">Belum selesai atau ditolak.</span>
+            </div>
+            <span class="metric__icon"><x-icon name="alert-triangle" :size="18" /></span>
+        </div>
+        <div class="metric">
+            <div class="metric__copy">
+                <span class="metric__label">Menunggu tindakan admin</span>
+                <span class="metric__value num">{{ ($ringkasan['diajukan'] ?? 0) + ($ringkasan['diverifikasi'] ?? 0) }}</span>
+                <span class="metric__note">Diajukan dan diverifikasi.</span>
+            </div>
+            <span class="metric__icon"><x-icon name="clock" :size="18" /></span>
+        </div>
+        <div class="metric">
+            <div class="metric__copy">
+                <span class="metric__label">Sedang dikerjakan</span>
+                <span class="metric__value num">{{ $ringkasan['dikerjakan'] ?? 0 }}</span>
+                <span class="metric__note">Dalam pengerjaan developer.</span>
+            </div>
+            <span class="metric__icon"><x-icon name="trending-up" :size="18" /></span>
+        </div>
+    </div>
+
+    <div class="content-grid">
+        <div class="content-grid__main">
+        <section class="panel" aria-labelledby="terbaru-title">
+            <div class="panel__head">
+                <div>
+                    <h2 id="terbaru-title">Permintaan terbaru</h2>
+                    <p>Diurutkan berdasarkan pembaruan terakhir.</p>
+                </div>
+                <a href="{{ route('permintaan.index') }}" class="refresh-link">Semua <x-icon name="arrow-right" :size="13" /></a>
+            </div>
+            <div class="panel__body panel__body--flush">
+                <table class="data-table">
+                    <caption class="visually-hidden">Lima permintaan terbaru</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Permintaan</th>
+                            <th scope="col" class="cell-hide-mobile">Perangkat daerah</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="cell-hide-mobile">Diperbarui</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($terbaru as $item)
+                            <tr>
+                                <td class="cell-title">
+                                    <div class="data-table__title">
+                                        <a href="{{ route('permintaan.show', $item) }}">{{ $item->judul }}</a>
+                                        <span class="data-table__meta">{{ $item->nomor }}</span>
+                                    </div>
+                                </td>
+                                <td class="cell-hide-mobile muted">{{ $item->perangkatDaerah?->nama ?? '-' }}</td>
+                                <td class="cell-status"><x-status-badge :status="$item->status" /></td>
+                                <td class="cell-hide-mobile muted num">{{ $item->updated_at?->format('d/m/Y H:i') }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="data-table__empty">Belum ada permintaan.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
         @if(auth()->user()->isAdmin())
-            <div class="col-12 col-md-8">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <div class="text-muted small mb-2">Beban developer aktif (Disetujui + Dikerjakan)</div>
-                        <div class="d-flex flex-wrap gap-2">
-                            @forelse($bebanDeveloper as $dev)
-                                <span class="badge text-bg-light border">{{ $dev->nama }}: {{ $dev->tugas_aktif }} tugas</span>
+            <section class="panel" aria-labelledby="opd-title">
+                <div class="panel__head">
+                    <div>
+                        <h2 id="opd-title">Perangkat daerah</h2>
+                        <p>Jumlah usulan per instansi.</p>
+                    </div>
+                    <a href="{{ route('admin.perangkat-daerah.index') }}" class="refresh-link">Kelola <x-icon name="arrow-right" :size="13" /></a>
+                </div>
+                <div class="panel__body panel__body--flush">
+                    <table class="data-table">
+                        <caption class="visually-hidden">Jumlah permintaan per perangkat daerah</caption>
+                        <thead>
+                            <tr><th scope="col">Instansi</th><th scope="col" style="text-align:right;">Jumlah</th></tr>
+                        </thead>
+                        <tbody>
+                            @forelse($perPerangkatDaerah as $opd)
+                                <tr>
+                                    <td class="cell-title">
+                                        <div class="data-table__title">
+                                            <span style="font-size:12.5px; font-weight:600;">{{ $opd->nama }}</span>
+                                            <span class="data-table__meta">{{ $opd->jenis->label() }}</span>
+                                        </div>
+                                    </td>
+                                    <td class="cell-status num" style="text-align:right; font-weight:700;">{{ $opd->permintaan_count }}</td>
+                                </tr>
                             @empty
-                                <span class="text-muted small">Belum ada developer.</span>
+                                <tr><td colspan="2" class="data-table__empty">Belum ada data.</td></tr>
                             @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endif
+        </div>
+
+        <div class="content-grid__side">
+            @if(auth()->user()->isAdmin())
+                <section class="panel" aria-labelledby="beban-title">
+                    <div class="panel__head">
+                        <div>
+                            <h2 id="beban-title">Beban developer</h2>
+                            <p>Tugas aktif: disetujui dan dikerjakan.</p>
                         </div>
                     </div>
-                </div>
-            </div>
-        @endif
-    </div>
-
-    @if(auth()->user()->isAdmin())
-        <div class="row g-3 mb-3">
-            <div class="col-12 col-lg-7">
-                <div class="card h-100">
-                    <div class="card-header bg-white fw-semibold">Permintaan per Perangkat Daerah</div>
-                    <div class="table-responsive">
-                        <table class="table table-sm mb-0">
-                            <thead class="table-light">
-                                <tr><th>Perangkat Daerah</th><th>Jenis</th><th class="text-end">Jumlah</th></tr>
-                            </thead>
-                            <tbody>
-                                @forelse($perPerangkatDaerah as $opd)
-                                    <tr>
-                                        <td>{{ $opd->nama }}</td>
-                                        <td class="text-muted small">{{ $opd->jenis->label() }}</td>
-                                        <td class="text-end">{{ $opd->permintaan_count }}</td>
-                                    </tr>
-                                @empty
-                                    <tr><td colspan="3" class="text-center text-muted py-3">Belum ada data.</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="col-12 col-lg-5">
-                <div class="card h-100">
-                    <div class="card-header bg-white fw-semibold">Permintaan per Prioritas</div>
-                    <div class="card-body">
-                        @php $labelPrioritas = \App\Enums\Prioritas::options(); @endphp
-                        @forelse($perPrioritas as $prioritas => $jumlah)
-                            <div class="d-flex justify-content-between border-bottom py-2">
-                                <span>{{ $labelPrioritas[$prioritas] ?? $prioritas }}</span>
-                                <span class="fw-semibold">{{ $jumlah }}</span>
+                    <div class="panel__body">
+                        @forelse($bebanDeveloper as $dev)
+                            <div class="d-flex align-items-center justify-content-between gap-3 py-2 {{ ! $loop->last ? 'border-bottom' : '' }}"
+                                 style="border-color: var(--line) !important;">
+                                <div class="d-flex align-items-center gap-2" style="min-width:0;">
+                                    <x-avatar :nama="$dev->nama" size="sm" />
+                                    <span style="font-size:12.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $dev->nama }}</span>
+                                </div>
+                                <span class="status-badge {{ $dev->tugas_aktif > 0 ? 'status-badge--dikerjakan' : 'status-badge--diajukan' }} num">
+                                    {{ $dev->tugas_aktif }} tugas
+                                </span>
                             </div>
                         @empty
-                            <p class="text-muted small mb-0">Belum ada permintaan berprioritas.</p>
+                            <p class="muted" style="font-size:12px;">Belum ada developer terdaftar.</p>
                         @endforelse
                     </div>
-                </div>
-            </div>
-        </div>
-    @endif
+                </section>
 
-    <div class="card">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <span class="fw-semibold">Permintaan terbaru</span>
-            <a href="{{ route('permintaan.index') }}" class="small">Lihat semua</a>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-sm mb-0 align-middle">
-                <thead class="table-light">
-                    <tr><th>Nomor</th><th>Judul</th><th>Perangkat Daerah</th><th>Status</th><th>Diperbarui</th></tr>
-                </thead>
-                <tbody>
-                    @forelse($terbaru as $item)
-                        <tr>
-                            <td class="text-nowrap"><a href="{{ route('permintaan.show', $item) }}">{{ $item->nomor }}</a></td>
-                            <td>{{ \Illuminate\Support\Str::limit($item->judul, 50) }}</td>
-                            <td class="small">{{ $item->perangkatDaerah?->nama }}</td>
-                            <td><span class="badge text-bg-{{ $item->status->warna() }}">{{ $item->status->label() }}</span></td>
-                            <td class="small text-nowrap">{{ $item->updated_at?->format('d/m/Y H:i') }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5" class="text-center text-muted py-3">Belum ada permintaan.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+                <section class="panel" aria-labelledby="prioritas-title">
+                    <div class="panel__head">
+                        <div>
+                            <h2 id="prioritas-title">Prioritas</h2>
+                            <p>Permintaan yang sudah disetujui.</p>
+                        </div>
+                    </div>
+                    <div class="panel__body">
+                        @php $labelPrioritas = \App\Enums\Prioritas::options(); @endphp
+                        @forelse($perPrioritas as $prioritas => $jumlah)
+                            <div class="d-flex align-items-center justify-content-between gap-3 py-2 {{ ! $loop->last ? 'border-bottom' : '' }}"
+                                 style="border-color: var(--line) !important;">
+                                <x-priority-badge :prioritas="$prioritas" />
+                                <span class="num" style="font-size:13px; font-weight:700;">{{ $jumlah }}</span>
+                            </div>
+                        @empty
+                            <p class="muted" style="font-size:12px;">Belum ada permintaan berprioritas.</p>
+                        @endforelse
+                    </div>
+                </section>
+
+                <section class="panel" aria-labelledby="akses-title">
+                    <div class="panel__head">
+                        <div>
+                            <h2 id="akses-title">Akses cepat</h2>
+                            <p>Tugas administrasi yang sering dipakai.</p>
+                        </div>
+                    </div>
+                    <div class="panel__body">
+                        <div class="d-grid gap-2">
+                            <a href="{{ route('permintaan.index', ['status' => 'diajukan']) }}" class="btn btn-outline-secondary justify-content-start">
+                                <x-icon name="inbox" :size="16" /> Tinjau permintaan diajukan
+                            </a>
+                            <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary justify-content-start">
+                                <x-icon name="users" :size="16" /> Kelola pengguna
+                            </a>
+                            <a href="{{ route('admin.perangkat-daerah.index') }}" class="btn btn-outline-secondary justify-content-start">
+                                <x-icon name="building" :size="16" /> Kelola perangkat daerah
+                            </a>
+                        </div>
+                    </div>
+                </section>
+            @else
+                <section class="panel">
+                    <div class="panel__head">
+                        <div>
+                            <h2>Tentang ruang kerja</h2>
+                            <p>Alur permintaan dalam enam status.</p>
+                        </div>
+                    </div>
+                    <div class="panel__body">
+                        <x-workflow-rail :status="\App\Enums\StatusPermintaan::Diajukan" />
+                    </div>
+                </section>
+            @endif
         </div>
     </div>
 @endsection

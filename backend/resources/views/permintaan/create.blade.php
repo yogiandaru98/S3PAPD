@@ -1,29 +1,40 @@
 @extends('layouts.app')
 
-@section('title', 'Ajukan Permintaan')
+@section('title', 'Ajukan permintaan')
 
 @section('content')
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb small">
+    <nav aria-label="Breadcrumb">
+        <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ route('permintaan.index') }}">Permintaan</a></li>
             <li class="breadcrumb-item active" aria-current="page">Ajukan</li>
         </ol>
     </nav>
 
-    <div class="card">
-        <div class="card-header bg-white">
-            <h1 class="h5 mb-0">Formulir Permintaan Baru</h1>
-            <p class="text-muted small mb-0">Permintaan akan tersimpan dengan status Diajukan dan nomor otomatis.</p>
+    <div class="page-heading">
+        <div class="page-heading__main">
+            <p class="context-line">Formulir baru</p>
+            <h1 class="page-title">Ajukan permintaan aplikasi</h1>
+            <p class="page-lede">Permintaan tersimpan sebagai Diajukan dan mendapat nomor otomatis. Anda dapat mengubahnya selama belum diverifikasi.</p>
         </div>
-        <div class="card-body">
-            <form method="POST" action="{{ route('permintaan.store') }}" enctype="multipart/form-data" novalidate>
-                @csrf
-                @include('permintaan._form')
-                <div class="d-flex flex-wrap gap-2 mt-4">
-                    <button type="submit" class="btn btn-primary">Simpan Permintaan</button>
-                    <a href="{{ route('permintaan.index') }}" class="btn btn-outline-secondary">Batal</a>
-                </div>
-            </form>
+        <div class="page-actions">
+            <a href="{{ route('permintaan.index') }}" class="btn btn-ghost">
+                <x-icon name="arrow-left" :size="15" /> Kembali
+            </a>
         </div>
     </div>
+
+    <form method="POST" action="{{ route('permintaan.store') }}" enctype="multipart/form-data" novalidate>
+        @csrf
+        <div class="panel">
+            <div class="panel__body">
+                @include('permintaan._form')
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <x-icon name="check" :size="16" /> Simpan permintaan
+                    </button>
+                    <a href="{{ route('permintaan.index') }}" class="btn btn-ghost">Batal</a>
+                </div>
+            </div>
+        </div>
+    </form>
 @endsection
