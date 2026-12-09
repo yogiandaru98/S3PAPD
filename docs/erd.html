@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>ERD S3PAPD</title>
+<style>
+  @page { size: A3 landscape; margin: 12mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; background: #f6f8fc; color: #1f2937; margin: 0; }
+  h1 { color: #0b3d91; font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #4b5563; font-size: 12px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card { background: #fff; border: 1.5px solid #0b3d91; border-radius: 8px; overflow: hidden; break-inside: avoid; }
+  .card h2 { background: #0b3d91; color: #fff; font-size: 14px; margin: 0; padding: 7px 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  td { padding: 3px 8px; border-bottom: 1px solid #e5e7eb; }
+  td:first-child { width: 46%; font-family: Consolas, monospace; }
+  .pk { color: #b45309; font-weight: 700; }
+  .fk { color: #1d4ed8; font-weight: 700; }
+  .rel { margin-top: 14px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; font-size: 12px; }
+  .rel b { color: #0b3d91; }
+  .note { margin-top: 10px; color: #4b5563; font-size: 11px; }
+</style>
+</head>
+<body>
+<h1>ERD — S3PAPD</h1>
+<div class="sub">Sistem Pengelolaan Permintaan Pengembangan Aplikasi Perangkat Daerah · Diskominfo Kabupaten Lampung Utara 2026 · MySQL 8/InnoDB</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>perangkat_daerah</h2>
+    <table>
+      <tr><td class="pk">id (PK)</td><td>bigint</td></tr>
+      <tr><td>nama</td><td>string</td></tr>
+      <tr><td>kode (UK)</td><td>string(50)</td></tr>
+      <tr><td>jenis</td><td>enum: dinas/badan/kecamatan</td></tr>
+      <tr><td>timestamps</td><td>created_at, updated_at</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>users</h2>
+    <table>
+      <tr><td class="pk">id (PK)</td><td>bigint</td></tr>
+      <tr><td>nama</td><td>string</td></tr>
+      <tr><td>username (UK)</td><td>string(50)</td></tr>
+      <tr><td>email (UK)</td><td>string</td></tr>
+      <tr><td>password</td><td>hash bcrypt/argon2</td></tr>
+      <tr><td>peran</td><td>enum: admin/developer/operator</td></tr>
+      <tr><td class="fk">perangkat_daerah_id (FK)</td><td>nullable, RESTRICT</td></tr>
+      <tr><td>timestamps</td><td>created_at, updated_at</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>permintaan</h2>
+    <table>
+      <tr><td class="pk">id (PK)</td><td>bigint</td></tr>
+      <tr><td>nomor (UK)</td><td>string(30), REQ-YYYY-0001</td></tr>
+      <tr><td>judul</td><td>string</td></tr>
+      <tr><td>jenis</td><td>enum: aplikasi_baru/pengembangan_fitur/perbaikan_bug</td></tr>
+      <tr><td>deskripsi</td><td>text</td></tr>
+      <tr><td>target_tanggal</td><td>date</td></tr>
+      <tr><td>prioritas</td><td>enum nullable: rendah/sedang/tinggi</td></tr>
+      <tr><td>status</td><td>enum: diajukan/diverifikasi/ditolak/disetujui/dikerjakan/selesai</td></tr>
+      <tr><td class="fk">perangkat_daerah_id (FK)</td><td>RESTRICT</td></tr>
+      <tr><td class="fk">pemohon_id (FK)</td><td>users, RESTRICT</td></tr>
+      <tr><td class="fk">developer_id (FK)</td><td>users, nullable, RESTRICT</td></tr>
+      <tr><td>deleted_at</td><td>soft delete</td></tr>
+      <tr><td>timestamps</td><td>created_at, updated_at</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>riwayat_status</h2>
+    <table>
+      <tr><td class="pk">id (PK)</td><td>bigint</td></tr>
+      <tr><td class="fk">permintaan_id (FK)</td><td>RESTRICT</td></tr>
+      <tr><td>status_dari</td><td>enum nullable</td></tr>
+      <tr><td>status_ke</td><td>enum</td></tr>
+      <tr><td class="fk">user_id (FK)</td><td>users, RESTRICT</td></tr>
+      <tr><td>catatan</td><td>text nullable</td></tr>
+      <tr><td>waktu</td><td>timestamp</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>lampiran</h2>
+    <table>
+      <tr><td class="pk">id (PK)</td><td>bigint</td></tr>
+      <tr><td class="fk">permintaan_id (FK)</td><td>CASCADE</td></tr>
+      <tr><td>nama_file</td><td>string</td></tr>
+      <tr><td>path</td><td>string private disk</td></tr>
+      <tr><td>ukuran</td><td>unsigned int (byte)</td></tr>
+      <tr><td>tipe</td><td>string(100) MIME</td></tr>
+      <tr><td>timestamps</td><td>created_at, updated_at</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>progres_pekerjaan</h2>
+    <table>
+      <tr><td class="pk">id (PK)</td><td>bigint</td></tr>
+      <tr><td class="fk">permintaan_id (FK)</td><td>CASCADE</td></tr>
+      <tr><td class="fk">user_id (FK)</td><td>users, RESTRICT</td></tr>
+      <tr><td>catatan</td><td>text</td></tr>
+      <tr><td>persentase</td><td>tinyint nullable 0–100</td></tr>
+      <tr><td>created_at</td><td>timestamp</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="rel">
+  <b>Relasi:</b>
+  perangkat_daerah 1 → N users; perangkat_daerah 1 → N permintaan;
+  users 1 → N permintaan (pemohon); users 1 → N permintaan (developer);
+  permintaan 1 → N riwayat_status; permintaan 1 → N lampiran; permintaan 1 → N progres_pekerjaan;
+  users 1 → N riwayat_status; users 1 → N progres_pekerjaan.
+  <br><b>Index:</b> permintaan(status), (perangkat_daerah_id,status), (developer_id,status), (status,prioritas), target_tanggal; riwayat_status(permintaan_id,waktu); lampiran(permintaan_id); progres_pekerjaan(permintaan_id,created_at).
+  <br><b>Aturan:</b> riwayat_status immutable; permintaan soft delete; users/perangkat_daerah RESTRICT saat masih dipakai.
+</div>
+
+<div class="note">Dibuat untuk prototipe S3PAPD 2026. Diagram ini mencerminkan migration di backend/database/migrations.</div>
+</body>
+</html>

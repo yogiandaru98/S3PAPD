@@ -1,0 +1,186 @@
+# S3PAPD — Sistem Pengelolaan Permintaan Pengembangan Aplikasi Perangkat Daerah
+
+Prototipe produksi untuk Dinas Komunikasi dan Informatika Kabupaten Lampung Utara 2026.
+
+**Peserta:** Yogi Andaru  
+**Backend:** Laravel 12.76, PHP 8.3, MySQL 8.0, Laravel Sanctum  
+**Frontend web:** Blade, Bootstrap 5.3, DataTables 1.13, JavaScript vanilla  
+**Mobile:** Flutter (Android 10+), Provider, Dio  
+**Zona waktu:** `Asia/Jakarta` (+07:00)  
+**Bahasa antarmuka:** Indonesia
+
+## 1. Arsitektur
+
+```text
+Browser (Blade + Bootstrap + DataTables)
+        │ session + CSRF
+        ▼
+Laravel 12 ── REST API /api (Sanctum Bearer) ── Flutter Android
+        │
+        ▼
+MySQL 8 (InnoDB, foreign key, index)
+```
+
+- Web memakai session guard `web`; API memakai `auth:sanctum`.
+- Semua perubahan status melewati `App\Services\StatusTransitionService` dalam satu transaksi dan menulis `riwayat_status`.
+- RBAC ditegakkan melalui policy, middleware, dan query scope — bukan hanya menyembunyikan tombol.
+- Lampiran disimpan di private disk; unduhan melalui controller ber-policy.
+
+## 2. Kebutuhan sistem
+
+- PHP 8.2+ dengan ekstensi `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `xml`, `ctype`, `json`, `curl`.
+- Composer 2.
+- MySQL 8.0+ atau MariaDB 10.6+.
+- Node.js hanya untuk alat pengembangan/Postman CLI; aset web sudah di-vendor di `backend/public/vendor`.
+- Flutter 3.x + Android SDK untuk membangun APK (lihat `mobile/README.md`).
+
+## 3. Instalasi backend dari nol
+
+```bash
+cd backend
+composer install
+cp .env.example .env
+php artisan key:generate
+# sesuaikan DB_DATABASE, DB_USERNAME, DB_PASSWORD di .env
+php artisan migrate:fresh --seed
+php artisan serve
+```
+
+Buka `http://127.0.0.1:8000`, lalu login dengan akun uji di bawah.
+
+### Docker (opsional)
+
+```bash
+docker compose up -d --build
+```
+
+Aplikasi tersedia di `http://localhost:8000`; MySQL di port `3307` host (port `3306` di jaringan Compose). Container menjalankan migration + seeder saat start.
+
+## 4. Akun uji
+
+| Peran | Username | Password | Perangkat Daerah |
+|---|---|---|---|
+| Admin Diskominfo | `admin` | `Admin#2026` | Diskominfo |
+| Developer | `dev1` | `Dev#2026` | Diskominfo |
+| Developer | `dev2` | `Dev#2026` | Diskominfo |
+| Operator | `operator.dinas` | `Operator#2026` | Dinas Contoh A |
+| Operator | `operator.kecamatan` | `Operator#2026` | Kecamatan Contoh B |
+| Operator tambahan | `operator.diskominfo` | `Operator#2026` | Diskominfo |
+| Operator tambahan | `operator.badan` | `Operator#2026` | Badan Contoh C |
+| Operator tambahan | `operator.kecamatan2` | `Operator#2026` | Kecamatan Contoh D |
+
+Seeder membuat 5 perangkat daerah fiktif dan 15 permintaan: `diajukan` 3, `diverifikasi` 2, `ditolak` 2, `disetujui` 2, `dikerjakan` 3, `selesai` 3; 3 permintaan per OPD; dev1/dev2 masing-masing 4 tugas; ada contoh ditolak, selesai, overdue, dan progress 40%.
+
+## 5. API
+
+Base URL lokal: `http://127.0.0.1:8000/api`. Semua respons memakai envelope:
+
+```json
+{ "success": true, "message": "...", "data": {}, "meta": null }
+```
+
+| Metode | Path | Auth | Keterangan |
+|---|---|---|---|
+| POST | `/api/login` | Publik | `username` atau `email` + `password`; token + profil |
+| POST | `/api/logout` | Bearer | Cabut token aktif |
+| GET | `/api/me` | Bearer | Profil user + OPD |
+| GET | `/api/permintaan` | Bearer | RBAC; `status`, `page`, `per_page` (1–100) |
+| GET | `/api/permintaan/{id}` | Bearer | Detail + riwayat + progress + metadata lampiran |
+
+Contoh:
+
+```bash
+TOKEN=$(curl -s -X POST http://127.0.0.1:8000/api/login \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -d '{"username":"admin","password":"Admin#2026"}' | jq -r '.data.token')
+
+curl -s http://127.0.0.1:8000/api/permintaan \
+  -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json'
+```
+
+Kode galat: `401` token/login, `403` salah peran/ownership, `404` tidak ada, `422` validasi/transisi tidak sah, `500` galat server tanpa stack trace.
+
+Koleksi Postman: [`docs/postman_collection.json`](docs/postman_collection.json). Environment lokal: [`docs/postman_environment.local.json`](docs/postman_environment.local.json). Jalankan:
+
+```bash
+npx -y newman run docs/postman_collection.json \
+  --env-var base_url=http://127.0.0.1:8000/api
+```
+
+## 6. Hak akses
+
+| Aksi | Admin | Developer | Operator |
+|---|---|---|---|
+| Lihat semua permintaan | Ya | Tidak | Tidak |
+| Lihat permintaan OPD sendiri | Ya | Tidak | Ya, semua status |
+| Lihat tugas sendiri | Ya | Ya | Tidak |
+| Kelola users/OPD | Ya | Tidak | Tidak |
+| Verifikasi/tolak | Ya | Tidak | Tidak |
+| Prioritas + assign developer | Ya | Tidak | Tidak |
+| `disetujui → dikerjakan` | Tidak | Developer tertugas | Tidak |
+| `dikerjakan → selesai` | Tidak | Developer tertugas | Tidak |
+| Buat/ubah/hapus permintaan | Tidak | Tidak | Milik sendiri saat `diajukan` |
+| Hapus riwayat status | Tidak | Tidak | Tidak |
+
+Operator yang membuka permintaan OPD lain menerima `403`; developer yang membuka tugas orang lain menerima `403`. Transisi di luar state machine ditolak `422`.
+
+## 7. State machine
+
+```text
+(baru) → diajukan → diverifikasi → disetujui → dikerjakan → selesai
+                    ↘ ditolak
+```
+
+Syarat: tolak wajib alasan; setujui wajib prioritas + developer; selesai wajib catatan penyelesaian. Riwayat status bersifat immutable (model menolak update/delete).
+
+## 8. Fitur yang selesai
+
+- Login/logout session web + rate limit; login/logout API Sanctum.
+- Dashboard jumlah per status; admin per OPD, prioritas, beban developer, dan overdue.
+- Daftar permintaan DataTables + filter status/prioritas/pencarian; refresh AJAX/fetch tanpa reload.
+- CRUD permintaan operator saat `diajukan`; validasi server-side; upload PDF/JPG/PNG maks 2 MB ke private disk.
+- Detail permintaan + timeline riwayat + progress + unduh lampiran ber-policy.
+- Aksi verifikasi, tolak, setujui, kerjakan, selesai, tambah progress.
+- Master data pengguna dan perangkat daerah dengan guard integritas.
+- API 5 endpoint + Postman collection + feature test.
+- Mobile Flutter: lihat `mobile/README.md` dan `release/app-release.apk` (bila build tersedia).
+
+## 9. Fitur yang belum selesai / batasan
+
+- Notifikasi in-app, export CSV, ganti password mandiri, dan dashboard mobile pimpinan tidak termasuk scope lean.
+- API hanya read-only untuk mobile; mutasi dilakukan dari web.
+- Deployment publik tidak dilakukan; Docker Compose disediakan untuk lingkungan lokal/penilaian, tetapi belum diverifikasi di mesin ini karena Docker tidak terpasang. Jalur instalasi native (PHP/MySQL) sudah diuji.
+- APK dibangun universal untuk Android 10+; cleartext HTTP hanya untuk server lokal, produksi wajib HTTPS.
+
+## 10. Pengujian
+
+```bash
+cd backend
+php artisan test
+```
+
+Cakupan: kontrak API, 401/403/404/422, RBAC lintas OPD, state machine, syarat catatan, immutable history, dan distribusi seeder. Total 23 test / 103 assertion lulus.
+
+Postman/Newman: 10 request, 21 assertion, 0 failure.
+
+## 11. ERD & dokumentasi
+
+- [`docs/erd.md`](docs/erd.md) — Mermaid ERD.
+- [`docs/erd.png`](docs/erd.png) — gambar ERD.
+- [`docs/erd.pdf`](docs/erd.pdf) — ERD PDF; source [`docs/erd.html`](docs/erd.html).
+- [`docs/postman_collection.json`](docs/postman_collection.json)
+- [`docs/pernyataan-ai.md`](docs/pernyataan-ai.md)
+- [`docs/PROMPT-REVISI.md`](docs/PROMPT-REVISI.md) — spesifikasi operasional.
+- [`docs/VALIDASI-DOCX-PDF.md`](docs/VALIDASI-DOCX-PDF.md) — audit kesesuaian.
+
+## 12. Library pihak ketiga
+
+Laravel 12, Laravel Sanctum, Bootstrap 5.3.3, DataTables 1.13.8, jQuery 3.7.1, Flutter, Provider, Dio, flutter_secure_storage, shared_preferences, intl. Semua aset web di-vendor di `backend/public/vendor`.
+
+## 13. Keamanan
+
+Eloquent/parameter binding, Blade escaping, CSRF, policy + route model binding, password hash, rate limit login/API, upload private + validasi MIME/ekstensi/ukuran, `APP_DEBUG=false` untuk produksi, `.env` tidak di-commit, dan riwayat status tidak dapat diubah/dihapus.
+
+## 14. Pernyataan AI
+
+Lihat [`docs/pernyataan-ai.md`](docs/pernyataan-ai.md). Penggunaan AI diungkapkan dan setiap tahap diverifikasi dengan test/Newman/manual.
