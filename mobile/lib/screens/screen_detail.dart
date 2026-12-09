@@ -56,9 +56,7 @@ class _DetailBodyState extends State<_DetailBody> {
           : prov.error != null
               ? ErrorView(
                   message: prov.error!,
-                  onRetry: () => prov.load(
-                    context.read<PermintaanDetailScreen>().id,
-                  ),
+                  onRetry: () => prov.load(widget.id),
                 )
               : detail == null
                   ? const EmptyView(message: 'Data tidak tersedia.')

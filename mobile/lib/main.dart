@@ -96,14 +96,13 @@ class _AuthGateState extends State<AuthGate> {
               ),
             );
             context.read<AuthProvider>().clearSessionExpiredFlag();
-            context.read<PermintaanProvider>().clearError?.call();
+            context.read<PermintaanProvider>().clearError();
           });
           return const LoginScreen();
         }
         if (auth.isAuthenticated) {
           return const PermintaanListScreen();
         }
-        return const LoginScreen();
       },
     );
   }

@@ -1,0 +1,280 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:mobile/models/models.dart';
+import 'package:mobile/services/services.dart';
+import 'package:mobile/widgets/format.dart';
+
+void main() {
+  group('User.fromJson', () {
+    test('memetakan profil lengkap dari /me', () {
+      final user = User.fromJson({
+        'id': 1,
+        'nama': 'Admin Diskominfo',
+        'username': 'admin',
+        'email': 'admin@diskominfo.test',
+        'peran': 'admin',
+        'peran_label': 'Admin Diskominfo',
+        'perangkat_daerah': {'id': 1, 'nama': 'Dinas Komunikasi dan Informatika'},
+      });
+      expect(user.id, 1);
+      expect(user.nama, 'Admin Diskominfo');
+      expect(user.peran, 'admin');
+      expect(user.peranLabel, 'Admin Diskominfo');
+      expect(user.opdNama, 'Dinas Komunikasi dan Informatika');
+    });
+
+    test('menangani perangkat_daerah null', () {
+      final user = User.fromJson({
+        'id': 3,
+        'nama': 'Dev Satu',
+        'username': 'dev1',
+        'email': 'dev1@diskominfo.test',
+        'peran': 'developer',
+      });
+      expect(user.opdNama, isNull);
+      // peran_label hilang -> fallback ke peran
+      expect(user.peranLabel, 'developer');
+    });
+  });
+
+  group('LoginResponse.fromJson', () {
+    test('memetakan token + user dari /login', () {
+      final res = LoginResponse.fromJson({
+        'token': '7|abc',
+        'token_type': 'Bearer',
+        'user': {
+          'id': 1,
+          'nama': 'Admin',
+          'username': 'admin',
+          'email': 'a@b.test',
+          'peran': 'admin',
+          'peran_label': 'Admin',
+          'perangkat_daerah': {'id': 1, 'nama': 'Diskominfo'},
+        },
+      });
+      expect(res.token, '7|abc');
+      expect(res.user.username, 'admin');
+    });
+  });
+
+  group('Permintaan.fromJson', () {
+    test('memetakan item daftar + meta envelope', () {
+      final item = Permintaan.fromJson({
+        'id': 14,
+        'nomor': 'REQ-2026-0014',
+        'judul': 'Integrasi peta layanan',
+        'jenis': 'pengembangan_fitur',
+        'jenis_label': 'Pengembangan Fitur',
+        'status': 'dikerjakan',
+        'status_label': 'Dikerjakan',
+        'prioritas': 'sedang',
+        'perangkat_daerah': 'Kecamatan Contoh D',
+        'target_tanggal': '2027-04-15',
+        'updated_at': '2026-12-08T15:00:00+07:00',
+      });
+      expect(item.nomor, 'REQ-2026-0014');
+      expect(item.status, 'dikerjakan');
+      expect(item.statusLabel, 'Dikerjakan');
+      expect(item.prioritas, 'sedang');
+      expect(item.opd, 'Kecamatan Contoh D');
+      expect(item.overdue, isFalse); // target di masa depan
+    });
+
+    test('prioritas null dan overdue terdeteksi', () {
+      final item = Permintaan.fromJson({
+        'id': 5,
+        'nomor': 'REQ-2026-0005',
+        'judul': 'Perbaikan sinkronisasi',
+        'jenis': 'perbaikan_bug',
+        'status': 'dikerjakan',
+        'prioritas': null,
+        'perangkat_daerah': 'Dinas Contoh A',
+        'target_tanggal': '2020-01-01',
+        'updated_at': '2026-12-06T06:00:00+07:00',
+      });
+      expect(item.prioritas, isNull);
+      expect(item.overdue, isTrue); // target lampau & belum selesai
+    });
+
+    test('selesai tidak dihitung overdue walau target lampau', () {
+      final item = Permintaan.fromJson({
+        'id': 3,
+        'nomor': 'REQ-2026-0003',
+        'judul': 'X',
+        'jenis': 'aplikasi_baru',
+        'status': 'selesai',
+        'target_tanggal': '2020-01-01',
+      });
+      expect(item.overdue, isFalse);
+    });
+  });
+
+  group('PermintaanDetail.fromJson', () {
+    test('memetakan riwayat, progres, dan lampiran', () {
+      final detail = PermintaanDetail.fromJson({
+        'id': 9,
+        'nomor': 'REQ-2026-0009',
+        'judul': 'Perbaikan alur persetujuan',
+        'jenis': 'perbaikan_bug',
+        'jenis_label': 'Perbaikan Bug',
+        'deskripsi': 'Alur persetujuan bermasalah.',
+        'status': 'dikerjakan',
+        'status_label': 'Dikerjakan',
+        'prioritas': 'tinggi',
+        'perangkat_daerah': 'Dinas Contoh A',
+        'pemohon': 'Operator Dinas A',
+        'developer': 'Developer Satu',
+        'target_tanggal': '2027-01-15',
+        'updated_at': '2026-12-03T12:00:00+07:00',
+        'riwayat_status': [
+          {
+            'id': 1,
+            'status_dari': null,
+            'status_ke': 'diajukan',
+            'status_ke_label': 'Diajukan',
+            'user': 'Operator Dinas A',
+            'catatan': 'Permintaan diajukan.',
+            'waktu': '2026-12-01T08:00:00+07:00',
+          },
+          {
+            'id': 2,
+            'status_dari': 'diajukan',
+            'status_ke': 'diverifikasi',
+            'status_ke_label': 'Diverifikasi',
+            'user': 'Admin',
+            'catatan': 'Diverifikasi.',
+            'waktu': '2026-12-02T08:00:00+07:00',
+          },
+        ],
+        'progres_pekerjaan': [
+          {
+            'id': 1,
+            'catatan': 'Alur sudah diperbaiki.',
+            'persentase': 40,
+            'user': 'Developer Satu',
+            'created_at': '2026-12-03T12:00:00+07:00',
+          },
+        ],
+        'lampiran': [
+          {
+            'id': 1,
+            'nama_file': 'dokumen.pdf',
+            'ukuran': 2048,
+            'tipe': 'application/pdf',
+          },
+        ],
+      });
+      expect(detail.deskripsi, 'Alur persetujuan bermasalah.');
+      expect(detail.riwayat.length, 2);
+      expect(detail.riwayat.first.statusDari, isNull);
+      expect(detail.riwayat.last.statusKe, 'diverifikasi');
+      expect(detail.progres.single.persentase, 40);
+      expect(detail.lampiran.single.ukuranLabel, '2.0 KB');
+      expect(detail.permintaan.statusLabel, 'Dikerjakan');
+    });
+
+    test('list kosong dan field null tidak melempar', () {
+      final detail = PermintaanDetail.fromJson({
+        'id': 1,
+        'nomor': 'REQ-2026-0001',
+        'judul': 'Portal',
+        'jenis': 'aplikasi_baru',
+        'status': 'diajukan',
+        'riwayat_status': [],
+        'progres_pekerjaan': [],
+        'lampiran': [],
+      });
+      expect(detail.riwayat, isEmpty);
+      expect(detail.progres, isEmpty);
+      expect(detail.lampiran, isEmpty);
+      expect(detail.deskripsi, isNull);
+      expect(detail.developer, isNull);
+    });
+  });
+
+  group('PermintaanListResult', () {
+    test('meta pagination dipetakan', () {
+      final result = PermintaanListResult(
+        items: const [],
+        meta: {'page': 1, 'per_page': 10, 'total': 15},
+      );
+      expect(result.total, 15);
+      expect(result.page, 1);
+      expect(result.perPage, 10);
+      expect(result.hasMore, true); // 0 < 15
+    });
+  });
+
+  group('ApiException', () {
+    test('defaultMessage per kode status', () {
+      expect(ApiException.defaultMessage(401).contains('Sesi berakhir'), isTrue);
+      expect(ApiException.defaultMessage(403).contains('tidak berhak'), isTrue);
+      expect(ApiException.defaultMessage(404).contains('tidak ditemukan'), isTrue);
+    });
+
+    test('fromResponse memakai message server bila ada', () {
+      final e = ApiException.fromResponse(422, {'message': 'Data tidak valid.'});
+      expect(e.message, 'Data tidak valid.');
+      expect(e.unauthorized, isFalse);
+    });
+
+    test('unauthorized benar untuk 401', () {
+      expect(ApiException.fromResponse(401, null).unauthorized, isTrue);
+    });
+  });
+
+  group('ServerConfigService', () {
+    test('normalize membuang spasi dan trailing slash', () {
+      expect(
+        ServerConfigService.normalize('  http://10.0.2.2:8000/api/  '),
+        'http://10.0.2.2:8000/api',
+      );
+      expect(
+        ServerConfigService.normalize('https://api.test/v1//'),
+        'https://api.test/v1',
+      );
+    });
+
+    test('isValidUrl menerima http/https dan menolak skema lain', () {
+      expect(ServerConfigService.isValidUrl('http://10.0.2.2:8000/api'), isTrue);
+      expect(ServerConfigService.isValidUrl('https://api.example.com'), isTrue);
+      expect(ServerConfigService.isValidUrl('ftp://example.com'), isFalse);
+      expect(ServerConfigService.isValidUrl('10.0.2.2:8000'), isFalse);
+      expect(ServerConfigService.isValidUrl(''), isFalse);
+    });
+  });
+
+  group('format tanggal', () {
+    test('formatTanggalWib: dd MMM yyyy HH:mm WIB', () {
+      expect(
+        formatTanggalWib('2026-12-08T15:00:00+07:00'),
+        '08 Des 2026 15:00 WIB',
+      );
+    });
+
+    test('formatTanggal: dd MMM yyyy', () {
+      expect(formatTanggal('2027-03-31'), '31 Mar 2027');
+    });
+
+    test('input null/kosong menghasilkan tanda strip', () {
+      expect(formatTanggalWib(null), '-');
+      expect(formatTanggalWib('bukan-tanggal'), '-');
+      expect(formatTanggal(''), '-');
+    });
+  });
+
+  group('networkErrorMessage', () {
+    test('pesan Indonesia untuk tiap tipe galat', () {
+      expect(
+        ApiService.networkErrorMessage(DioExceptionType.connectionTimeout)
+            .contains('batas waktu'),
+        isTrue,
+      );
+      expect(
+        ApiService.networkErrorMessage(DioExceptionType.connectionError)
+            .contains('Tidak dapat terhubung'),
+        isTrue,
+      );
+    });
+  });
+}
