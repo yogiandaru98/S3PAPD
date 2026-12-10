@@ -56,6 +56,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Android APK Download
+    |--------------------------------------------------------------------------
+    |
+    | Public URL for the Android build offered on the login screen. Override
+    | with APK_DOWNLOAD_URL after publishing a new GitHub release.
+    |
+    */
+
+    'apk_download_url' => env(
+        'APK_DOWNLOAD_URL',
+        'https://github.com/yogiandaru98/S3PAPD/releases/download/final-releases/app-release.apk'
+    ),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

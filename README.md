@@ -27,6 +27,17 @@ MySQL 8 (InnoDB, foreign key, index)
 - Lampiran disimpan di private disk; unduhan melalui controller ber-policy.
 - Web dan Android memakai satu sistem desain: token warna/tipografi, rail alur enam status, dan tema terang/gelap. Aset web ada di `backend/public/assets` (CSS/JS + font Plus Jakarta Sans), komponen Blade di `backend/resources/views/components`, tema Flutter di `mobile/lib/theme`. Rasional dan token lengkap: [`docs/superpowers/specs/2026-12-10-ui-ux-redesign-design.md`](docs/superpowers/specs/2026-12-10-ui-ux-redesign-design.md).
 
+### Deployment aktif
+
+| Layanan | URL |
+|---|---|
+| Web | **https://diskominfotik.alwaysdata.net** |
+| API | **https://diskominfotik.alwaysdata.net/api** |
+| Health check | https://diskominfotik.alwaysdata.net/up |
+| APK Android | [GitHub Release `app-release.apk`](https://github.com/yogiandaru98/S3PAPD/releases/download/final-releases/app-release.apk) |
+
+Hosting: **Alwaysdata Free** — Apache + PHP 8.3 + MariaDB, HTTPS Let's Encrypt. Halaman login menyediakan tombol unduh APK. Detail konfigurasi, environment, update, backup, dan troubleshooting: [`docs/DEPLOY-ALWAYSDATA.md`](docs/DEPLOY-ALWAYSDATA.md).
+
 ## 2. Kebutuhan sistem
 
 - PHP 8.2+ dengan ekstensi `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `xml`, `ctype`, `json`, `curl`.
@@ -57,16 +68,19 @@ docker compose up -d --build
 
 Aplikasi tersedia di `http://localhost:8000`; MySQL di port `3307` host (port `3306` di jaringan Compose). Container menjalankan migration + seeder saat start.
 
-### Deploy gratis: Render + TiDB Cloud Starter (tanpa kartu)
+### Alternatif deploy: Render + TiDB Cloud Starter
 
-Repo sudah disiapkan untuk Render Free Web Service (Docker, `render.yaml`, health
-check `/up`, port dinamis) dan TiDB Cloud Starter (MySQL-compatible, TLS port 4000).
-Panduan langkah demi langkah, env variables, jadwal 25 jam, verifikasi, dan
-troubleshooting: [`docs/DEPLOY-RENDER-TIDB.md`](docs/DEPLOY-RENDER-TIDB.md).
+Render Free sekarang meminta verifikasi kartu. Jika kartu tersedia, repo tetap
+menyediakan `render.yaml` dan panduan TiDB. Tanpa kartu, gunakan deployment
+Alwaysdata di atas.
 
-Catatan penting: Render Free menghapus filesystem lokal saat restart, jadi lampiran
+`render.yaml` menyiapkan Docker + health check `/up`; TiDB Cloud Starter menjadi
+database MySQL-compatible dengan TLS port 4000. Panduan lengkap:
+[`docs/DEPLOY-RENDER-TIDB.md`](docs/DEPLOY-RENDER-TIDB.md).
+
+Catatan: Render Free menghapus filesystem lokal saat restart, jadi lampiran
 lokal bersifat sementara; database tetap di TiDB. Service juga tidur setelah 15
-menit tanpa trafik (cold start ±1 menit).
+menit tanpa trafik.
 
 ### Android di PC (emulator)
 
@@ -107,7 +121,8 @@ Seeder membuat 5 perangkat daerah fiktif dan 15 permintaan: `diajukan` 3, `diver
 
 ## 5. API
 
-Base URL lokal: `http://127.0.0.1:8000/api`. Semua respons memakai envelope:
+Base URL lokal: `http://127.0.0.1:8000/api`. Base URL produksi:
+**`https://diskominfotik.alwaysdata.net/api`**. Semua respons memakai envelope:
 
 ```json
 { "success": true, "message": "...", "data": {}, "meta": null }
@@ -197,7 +212,7 @@ Syarat: tolak wajib alasan; setujui wajib prioritas + developer; selesai wajib c
 - Master data pengguna dan perangkat daerah dengan guard integritas.
 - Desain web baru: token warna/tipografi bersama, sidebar, tema terang/gelap (ikut sistem + toggle manual), komponen Blade (`x-icon`, `x-status-badge`, `x-priority-badge`, `x-workflow-rail`), skip link, dialog konfirmasi `<dialog>`, dan font Plus Jakarta Sans yang di-host lokal.
 - API lengkap untuk web dan Android: auth, ringkasan, pilihan formulir, CRUD permintaan, unggah/unduh lampiran, verifikasi/tolak/setujui, aksi developer, serta master data pengguna dan OPD.
-- Mobile Flutter kini **bukan read-only**: dashboard per peran, filter lanjutan, ajukan/ubah/hapus permintaan + lampiran PDF/gambar, detail dengan unduhan lampiran, aksi admin (verifikasi, tolak, setujui + tugaskan developer), aksi developer (kerjakan, progres, selesai), serta kelola pengguna/OPD untuk admin. APK universal: [`release/app-release.apk`](release/app-release.apk) (53,0 MB; `minSdk 29`, `targetSdk 36`, label S3PAPD; `flutter test` 40 test lulus).
+- Mobile Flutter kini **bukan read-only**: dashboard per peran, filter lanjutan, ajukan/ubah/hapus permintaan + lampiran PDF/gambar, detail dengan unduhan lampiran, aksi admin (verifikasi, tolak, setujui + tugaskan developer), aksi developer (kerjakan, progres, selesai), serta kelola pengguna/OPD untuk admin. APK universal: [`release/app-release.apk`](release/app-release.apk) (53,0 MB; `minSdk 29`, `targetSdk 36`, label S3PAPD; `flutter test` 40 test lulus). Unduhan publik: [GitHub Release](https://github.com/yogiandaru98/S3PAPD/releases/download/final-releases/app-release.apk) dan tombol di halaman login web.
 - Mobile diuji di **emulator Android 14 (API 34) di PC**: login operator/admin/developer, dashboard, daftar, buat permintaan baru, verifikasi + setujui + penugasan developer dari aplikasi, daftar pengguna admin, dan aksi developer lewat API. Screenshot: [`mobile-dashboard-operator.png`](docs/screenshots/mobile-dashboard-operator.png), [`mobile-form-create.png`](docs/screenshots/mobile-form-create.png), [`mobile-detail-operator.png`](docs/screenshots/mobile-detail-operator.png), [`mobile-admin-users.png`](docs/screenshots/mobile-admin-users.png), [`mobile-login.png`](docs/screenshots/mobile-login.png), [`mobile-list.png`](docs/screenshots/mobile-list.png), [`mobile-list-dark.png`](docs/screenshots/mobile-list-dark.png), [`mobile-settings-dark.png`](docs/screenshots/mobile-settings-dark.png).
 - Screenshot web: [`web-login-light.png`](docs/screenshots/web-login-light.png), [`web-dashboard-light.png`](docs/screenshots/web-dashboard-light.png), [`web-list-light.png`](docs/screenshots/web-list-light.png), [`web-detail-light.png`](docs/screenshots/web-detail-light.png), [`web-360-list.png`](docs/screenshots/web-360-list.png), dan pasangan tema gelapnya.
 
@@ -205,7 +220,7 @@ Syarat: tolak wajib alasan; setujui wajib prioritas + developer; selesai wajib c
 
 - Notifikasi in-app, export CSV, ganti password mandiri, dan dashboard mobile pimpinan tidak termasuk scope lean.
 - Semua peran menjalankan fiturnya di Android; admin juga dapat mengelola pengguna dan OPD dari tab **Data**. Persetujuan tetap memakai aturan policy dan state machine yang sama dengan web.
-- Deployment publik tidak dilakukan; Docker Compose disediakan untuk lingkungan lokal/penilaian, tetapi belum diverifikasi di mesin ini karena Docker tidak terpasang. Jalur instalasi native (PHP/MySQL) sudah diuji.
+- Deployment publik aktif di **Alwaysdata Free** (`https://diskominfotik.alwaysdata.net`), bukan Docker Compose. Docker Compose disediakan untuk lingkungan lokal/penilaian, tetapi belum diverifikasi di mesin ini karena Docker tidak terpasang.
 - APK dibangun universal untuk Android 10+ (`minSdk 29`, `targetSdk 36`); cleartext HTTP hanya untuk server lokal, produksi wajib HTTPS. Plugin `file_picker` 10.x masih memakai Kotlin Gradle Plugin; Flutter memberi peringatan masa depan, bukan kegagalan build.
 - `flutter analyze --no-fatal-infos` hanya menyisakan info deprecation `package:flutter/material.dart` dari Flutter 3.50; tidak ada error/warning. `flutter test` 40 test lulus.
 
@@ -227,6 +242,8 @@ Postman/Newman: 24 request, 51 assertion, 0 failure (termasuk kasus 403, 404, 42
 - [`docs/erd.md`](docs/erd.md) — Mermaid ERD.
 - [`docs/erd.png`](docs/erd.png) — gambar ERD.
 - [`docs/erd.pdf`](docs/erd.pdf) — ERD PDF; source [`docs/erd.html`](docs/erd.html).
+- [`docs/DEPLOY-ALWAYSDATA.md`](docs/DEPLOY-ALWAYSDATA.md) — deployment produksi Alwaysdata, env, update, backup.
+- [`docs/DEPLOY-RENDER-TIDB.md`](docs/DEPLOY-RENDER-TIDB.md) — alternatif Render + TiDB (butuh kartu).
 - [`docs/postman_collection.json`](docs/postman_collection.json)
 - [`docs/pernyataan-ai.md`](docs/pernyataan-ai.md)
 - [`docs/PROMPT-REVISI.md`](docs/PROMPT-REVISI.md) — spesifikasi operasional.

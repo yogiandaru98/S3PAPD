@@ -46,8 +46,9 @@ Kotlin Gradle Plugin; Flutter memberi peringatan masa depan, bukan kegagalan.
 ## Base URL API
 
 Default: `http://10.0.2.2:8000/api` (emulator Android mengakses host lewat
-10.0.2.2). Bisa diubah dari tab **Akun → Server API** — tersimpan di
-`shared_preferences`, berlaku tanpa compile ulang.
+10.0.2.2). Produksi: `https://diskominfotik.alwaysdata.net/api`. Bisa diubah dari
+tab **Akun → Server API** — tersimpan di `shared_preferences`, berlaku tanpa
+compile ulang.
 
 - **Emulator:** biarkan default `http://10.0.2.2:8000/api`.
 - **Perangkat fisik:** ganti ke `http://<IP-LAN-komputer-server>:8000/api`;
@@ -91,6 +92,11 @@ menghapus input.
 | Admin | `admin` | `Admin#2026` |
 | Developer | `dev1` | `Dev#2026` |
 | Operator | `operator.dinas` | `Operator#2026` |
+
+## APK produksi
+
+- Unduhan publik: `https://github.com/yogiandaru98/S3PAPD/releases/download/final-releases/app-release.apk`
+- Tombol unduh juga tersedia di halaman login web produksi.
 
 ## Catatan teknis
 

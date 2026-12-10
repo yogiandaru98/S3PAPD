@@ -102,6 +102,17 @@
                 <p class="login-help">
                     Belum punya akses atau lupa password? Hubungi admin Diskominfo. Jangan bagikan password Anda kepada siapa pun.
                 </p>
+
+                <a class="login-apk" href="{{ config('app.apk_download_url') }}" rel="noopener">
+                    <span class="login-apk__icon" aria-hidden="true">
+                        <x-icon name="smartphone" :size="19" />
+                    </span>
+                    <span class="login-apk__copy">
+                        <strong>Unduh aplikasi Android</strong>
+                        <small>APK universal · Android 10+</small>
+                    </span>
+                    <x-icon name="download" :size="17" />
+                </a>
             </div>
         </section>
     </div>

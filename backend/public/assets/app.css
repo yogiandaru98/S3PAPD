@@ -1332,6 +1332,63 @@ a:hover {
     line-height: 1.6;
 }
 
+.login-apk {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+.login-apk:hover {
+    border-color: var(--navy-600);
+    box-shadow: 0 10px 26px rgba(9, 24, 64, .08);
+    transform: translateY(-1px);
+}
+
+.login-apk__icon {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: var(--navy-100);
+    color: var(--navy-700);
+}
+
+[data-theme="dark"] .login-apk__icon {
+    background: var(--surface-3);
+    color: var(--cyan-400);
+}
+
+.login-apk__copy {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+
+.login-apk__copy strong {
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.login-apk__copy small {
+    color: var(--muted);
+    font-size: 10.5px;
+}
+
+.login-apk > .icon {
+    flex: 0 0 auto;
+    color: var(--muted);
+}
+
 /* Dashboard */
 .status-overview {
     position: relative;
