@@ -1,14 +1,20 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
 import '../providers/providers.dart';
+import '../providers/providers_ringkasan.dart';
 import '../providers/providers_server_permintaan.dart';
 import '../services/services.dart';
 import '../theme/app_theme.dart';
 import '../widgets/format.dart';
 import '../widgets/widgets.dart';
 import '../widgets/workflow_rail.dart';
+import 'permintaan_form_screen.dart';
 
 /// Layar detail permintaan: informasi, alur, riwayat, progres, dan aksi.
 class PermintaanDetailScreen extends StatefulWidget {
@@ -499,14 +505,53 @@ class _RiwayatSection extends StatelessWidget {
   }
 }
 
-class _LampiranSection extends StatelessWidget {
+class _LampiranSection extends StatefulWidget {
   const _LampiranSection({required this.lampiran});
 
   final List<Lampiran> lampiran;
 
   @override
+  State<_LampiranSection> createState() => _LampiranSectionState();
+}
+
+class _LampiranSectionState extends State<_LampiranSection> {
+  int? _mengunduh;
+
+  Future<void> _unduh(Lampiran file) async {
+    if (_mengunduh != null) return;
+    setState(() => _mengunduh = file.id);
+    try {
+      final bytes = await context.read<ApiService>().unduhLampiran(file.id);
+      final dir = await getTemporaryDirectory();
+      final aman = file.namaFile.replaceAll(RegExp(r'[^\w\.\-]'), '_');
+      final tujuan = File('${dir.path}/$aman');
+      await tujuan.writeAsBytes(bytes, flush: true);
+      final hasil = await OpenFilex.open(tujuan.path);
+      if (hasil.type != ResultType.done && mounted) {
+        _pesan(hasil.message.isEmpty
+            ? 'Berkas tersimpan di ${tujuan.path}'
+            : hasil.message);
+      }
+    } on ApiException catch (e) {
+      _pesan(e.message);
+    } catch (_) {
+      _pesan('Gagal mengunduh lampiran.');
+    } finally {
+      if (mounted) setState(() => _mengunduh = null);
+    }
+  }
+
+  void _pesan(String pesan) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final lampiran = widget.lampiran;
     return SectionCard(
       title: 'Lampiran',
       icon: Icons.attach_file_rounded,
@@ -523,50 +568,71 @@ class _LampiranSection extends StatelessWidget {
               children: [
                 for (final file in lampiran)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            Icons.description_outlined,
-                            size: 17,
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                file.namaFile,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontSize: 11.5,
-                                ),
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: _mengunduh == null ? () => _unduh(file) : null,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color:
+                                    theme.colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              Text(
-                                '${file.tipe} · ${file.ukuranLabel}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontSize: 9.5,
-                                ),
+                              child: Icon(
+                                Icons.description_outlined,
+                                size: 17,
+                                color: theme.colorScheme.primary,
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    file.namaFile,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${file.tipe} · ${file.ukuranLabel}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontSize: 9.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_mengunduh == file.id)
+                              const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            else
+                              Icon(
+                                Icons.download_rounded,
+                                size: 20,
+                                color: theme.colorScheme.primary,
+                              ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 const SizedBox(height: 4),
                 Text(
-                  'Unduhan lampiran tersedia melalui web S3PAPD.',
+                  'Ketuk lampiran untuk mengunduh dan membukanya.',
                   style: theme.textTheme.bodySmall?.copyWith(fontSize: 9.5),
                 ),
               ],
@@ -625,6 +691,104 @@ class _ActionDock extends StatelessWidget {
     }
   }
 
+  Future<void> _verifikasi(BuildContext context) async {
+    final berhasil = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ChangeNotifierProvider.value(
+        value: context.read<PermintaanDetailProvider>(),
+        child: const _VerifikasiSheet(),
+      ),
+    );
+    if (berhasil == true && context.mounted) {
+      _sukses(context, 'Permintaan berhasil diverifikasi.');
+    }
+  }
+
+  Future<void> _tolak(BuildContext context) async {
+    final berhasil = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ChangeNotifierProvider.value(
+        value: context.read<PermintaanDetailProvider>(),
+        child: const _TolakSheet(),
+      ),
+    );
+    if (berhasil == true && context.mounted) {
+      _sukses(context, 'Permintaan ditolak.');
+    }
+  }
+
+  Future<void> _setujui(BuildContext context) async {
+    final berhasil = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(
+            value: context.read<PermintaanDetailProvider>(),
+          ),
+          ChangeNotifierProvider.value(
+            value: context.read<PilihanProvider>(),
+          ),
+        ],
+        child: _SetujuiSheet(detail: detail),
+      ),
+    );
+    if (berhasil == true && context.mounted) {
+      _sukses(context, 'Permintaan disetujui dan developer ditugaskan.');
+    }
+  }
+
+  Future<void> _ubah(BuildContext context) async {
+    final hasil = await Navigator.of(context).push<PermintaanDetail>(
+      MaterialPageRoute(
+        builder: (_) => PermintaanFormScreen(initial: detail),
+      ),
+    );
+    if (hasil != null && context.mounted) {
+      await context.read<PermintaanDetailProvider>().load(detail.permintaan.id);
+      if (context.mounted) _sukses(context, 'Permintaan berhasil diperbarui.');
+    }
+  }
+
+  Future<void> _hapus(BuildContext context) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus permintaan?'),
+        content: const Text(
+          'Permintaan akan dihapus dari daftar. Riwayat status tetap tersimpan untuk audit.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !context.mounted) return;
+    final prov = context.read<PermintaanDetailProvider>();
+    final ok = await prov.hapus();
+    if (!context.mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      _sukses(context, prov.actionError ?? 'Gagal menghapus permintaan.');
+    }
+  }
+
   void _sukses(BuildContext context, String pesan) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -635,7 +799,144 @@ class _ActionDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final aksi = detail.aksi;
-    final adaDua = aksi.tambahProgres && aksi.selesai;
+    final tombol = <Widget>[];
+
+    if (aksi.verifikasi) {
+      tombol.add(
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: () => _verifikasi(context),
+            icon: const Icon(Icons.verified_outlined, size: 18),
+            label: const Text(
+              'Verifikasi',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
+    }
+    if (aksi.tolak) {
+      if (tombol.isNotEmpty) tombol.add(const SizedBox(width: 8));
+      tombol.add(
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => _tolak(context),
+            icon: const Icon(Icons.close_rounded, size: 18),
+            label: const Text(
+              'Tolak',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.colorScheme.error,
+              side: BorderSide(
+                color: theme.colorScheme.error.withValues(alpha: .4),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (aksi.setujui) {
+      tombol.add(
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: () => _setujui(context),
+            icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
+            label: const Text(
+              'Setujui & tugaskan',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
+    }
+    if (aksi.ubah) {
+      tombol.add(
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => _ubah(context),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text(
+              'Ubah',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
+    }
+    if (aksi.hapus) {
+      if (tombol.isNotEmpty) tombol.add(const SizedBox(width: 8));
+      tombol.add(
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => _hapus(context),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text(
+              'Hapus',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.colorScheme.error,
+              side: BorderSide(
+                color: theme.colorScheme.error.withValues(alpha: .4),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (aksi.kerjakan) {
+      tombol.add(
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: () => _mulai(context),
+            icon: const Icon(Icons.play_arrow_rounded, size: 19),
+            label: const Text(
+              'Kerjakan',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
+    }
+    if (aksi.tambahProgres) {
+      if (tombol.isNotEmpty) tombol.add(const SizedBox(width: 8));
+      tombol.add(
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => _progres(context),
+            icon: const Icon(Icons.percent_rounded, size: 18),
+            label: const Text(
+              'Progres',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
+    }
+    if (aksi.selesai) {
+      if (tombol.isNotEmpty) tombol.add(const SizedBox(width: 8));
+      tombol.add(
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: () => _selesai(context),
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text(
+              'Selesai',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -646,69 +947,378 @@ class _ActionDock extends StatelessWidget {
           top: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
       ),
-      child: Row(
-        children: [
-          if (aksi.kerjakan)
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => _mulai(context),
-                icon: const Icon(Icons.play_arrow_rounded, size: 19),
-                label: const Text(
-                  'Kerjakan',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+      child: Row(children: tombol),
+    );
+  }
+}
+
+class _VerifikasiSheet extends StatefulWidget {
+  const _VerifikasiSheet();
+
+  @override
+  State<_VerifikasiSheet> createState() => _VerifikasiSheetState();
+}
+
+class _VerifikasiSheetState extends State<_VerifikasiSheet> {
+  final _ctrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _kirim() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final prov = context.read<PermintaanDetailProvider>();
+    final ok = await prov.verifikasi(catatan: _ctrl.text.trim());
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = prov.actionError ?? 'Aksi gagal. Coba lagi.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Verifikasi permintaan', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              'Permintaan akan diteruskan ke tahap persetujuan admin.',
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+            ),
+            const SizedBox(height: 16),
+            if (_error != null) ...[
+              _SheetError(message: _error!),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _ctrl,
+              minLines: 2,
+              maxLines: 4,
+              maxLength: 1000,
+              enabled: !_saving,
+              decoration: const InputDecoration(
+                labelText: 'Catatan verifikasi (opsional)',
+                hintText: 'Tambahkan konteks pemeriksaan...',
               ),
             ),
-          if (adaDua) ...[
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _progres(context),
-                icon: const Icon(Icons.percent_rounded, size: 18),
-                label: const Text(
-                  'Progres',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _saving ? null : _kirim,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.verified_outlined, size: 18),
+              label: Text(_saving ? 'Menyimpan...' : 'Verifikasi permintaan'),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => _selesai(context),
-                icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text(
-                  'Selesai',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TolakSheet extends StatefulWidget {
+  const _TolakSheet();
+
+  @override
+  State<_TolakSheet> createState() => _TolakSheetState();
+}
+
+class _TolakSheetState extends State<_TolakSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _ctrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _kirim() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final prov = context.read<PermintaanDetailProvider>();
+    final ok = await prov.tolak(_ctrl.text.trim());
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = prov.actionError ?? 'Aksi gagal. Coba lagi.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Tolak permintaan', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                'Alasan penolakan wajib diisi agar pemohon dapat memperbaiki usulan.',
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
               ),
+              const SizedBox(height: 16),
+              if (_error != null) ...[
+                _SheetError(message: _error!),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                controller: _ctrl,
+                minLines: 3,
+                maxLines: 5,
+                maxLength: 1000,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Alasan penolakan *',
+                  hintText: 'Jelaskan alasan agar pemohon dapat memperbaiki...',
+                ),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Alasan penolakan wajib diisi.'
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _saving ? null : _kirim,
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.colorScheme.error,
+                ),
+                icon: _saving
+                    ? const SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.close_rounded, size: 18),
+                label: Text(_saving ? 'Menyimpan...' : 'Tolak permintaan'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SetujuiSheet extends StatefulWidget {
+  const _SetujuiSheet({required this.detail});
+
+  final PermintaanDetail detail;
+
+  @override
+  State<_SetujuiSheet> createState() => _SetujuiSheetState();
+}
+
+class _SetujuiSheetState extends State<_SetujuiSheet> {
+  final _ctrl = TextEditingController();
+  String? _prioritas;
+  int? _developer;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<PilihanProvider>().load();
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _kirim() async {
+    if (_prioritas == null || _developer == null) {
+      setState(() => _error = 'Pilih prioritas dan developer terlebih dahulu.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final prov = context.read<PermintaanDetailProvider>();
+    final ok = await prov.setujui(
+      prioritas: _prioritas!,
+      developerId: _developer!,
+      catatan: _ctrl.text.trim(),
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = prov.actionError ?? 'Aksi gagal. Coba lagi.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pilihan = context.watch<PilihanProvider>();
+    final prioritas = pilihan.data?.prioritas ?? const <Opsi>[];
+    final developers = widget.detail.pilihanPenugasan;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Setujui & tugaskan', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              'Tetapkan prioritas dan developer sebelum menyetujui.',
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
             ),
-          ] else if (aksi.tambahProgres)
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _progres(context),
-                icon: const Icon(Icons.percent_rounded, size: 18),
-                label: const Text(
-                  'Tambah progres',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 16),
+            if (_error != null) ...[
+              _SheetError(message: _error!),
+              const SizedBox(height: 12),
+            ],
+            if (pilihan.loading && pilihan.data == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: LinearProgressIndicator(minHeight: 3),
+              )
+            else ...[
+              DropdownButtonFormField<String>(
+                initialValue: _prioritas,
+                decoration: const InputDecoration(labelText: 'Prioritas *'),
+                items: [
+                  for (final opsi in prioritas)
+                    DropdownMenuItem(
+                        value: opsi.value, child: Text(opsi.label)),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _prioritas = value),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                initialValue: _developer,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Developer *'),
+                items: [
+                  for (final dev in developers)
+                    DropdownMenuItem(
+                      value: dev.id,
+                      child: Text(
+                        '${dev.nama} · ${dev.tugasAktif} tugas aktif',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _developer = value),
+              ),
+              if (developers.isEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Belum ada developer yang dapat ditugaskan.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 10,
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _ctrl,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 1000,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan (opsional)',
+                  hintText: 'Konteks persetujuan...',
                 ),
               ),
-            )
-          else if (aksi.selesai)
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => _selesai(context),
-                icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text(
-                  'Tandai selesai',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _saving ? null : _kirim,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.assignment_turned_in_outlined,
+                        size: 18,
+                      ),
+                label: Text(_saving ? 'Menyimpan...' : 'Setujui & tugaskan'),
               ),
-            ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }

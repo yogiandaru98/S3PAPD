@@ -5,11 +5,14 @@ import 'package:provider/provider.dart';
 
 import '../models/models.dart';
 import '../providers/providers.dart';
+import '../providers/providers_ringkasan.dart';
 import '../providers/providers_server_permintaan.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_mark.dart';
+import '../widgets/filter_sheet.dart';
 import '../widgets/format.dart';
 import '../widgets/widgets.dart';
+import 'permintaan_form_screen.dart';
 import 'screen_detail.dart';
 import 'settings_screen.dart';
 
@@ -100,6 +103,53 @@ class _PermintaanListScreenState extends State<PermintaanListScreen> {
     );
   }
 
+  Future<void> _bukaForm() async {
+    final hasil = await Navigator.of(context).push<PermintaanDetail>(
+      MaterialPageRoute(builder: (_) => const PermintaanFormScreen()),
+    );
+    if (!mounted || hasil == null) return;
+    await context.read<PermintaanProvider>().refresh();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PermintaanDetailScreen(id: hasil.permintaan.id),
+      ),
+    );
+    if (mounted) {
+      await context.read<PermintaanProvider>().refresh();
+    }
+  }
+
+  Future<void> _bukaFilter() async {
+    final pilihan = context.read<PilihanProvider>();
+    await pilihan.load();
+    if (!mounted) return;
+    final prov = context.read<PermintaanProvider>();
+    final hasil = await showModalBottomSheet<FilterValue>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ChangeNotifierProvider.value(
+        value: pilihan,
+        child: FilterSheet(
+          awal: FilterValue(
+            prioritas: prov.prioritasFilter,
+            opd: prov.opdFilter,
+            developer: prov.developerFilter,
+          ),
+          admin: context.read<AuthProvider>().user?.isAdmin ?? false,
+        ),
+      ),
+    );
+    if (hasil == null || !mounted) return;
+    await prov.refresh(
+      status: prov.statusFilter,
+      prioritas: hasil.prioritas,
+      perangkatDaerahId: hasil.opd,
+      developerId: hasil.developer,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final prov = context.watch<PermintaanProvider>();
@@ -114,6 +164,15 @@ class _PermintaanListScreenState extends State<PermintaanListScreen> {
         titleSpacing: 16,
         title: const BrandLockup(onDark: true, compact: true, markSize: 30),
         actions: [
+          IconButton(
+            onPressed: _bukaFilter,
+            tooltip: 'Filter lanjutan',
+            icon: Badge(
+              isLabelVisible: prov.adaFilter,
+              smallSize: 7,
+              child: const Icon(Icons.tune_rounded),
+            ),
+          ),
           IconButton(
             onPressed: _openSettings,
             tooltip: 'Pengaturan',
@@ -290,6 +349,13 @@ class _PermintaanListScreenState extends State<PermintaanListScreen> {
           ],
         ),
       ),
+      floatingActionButton: auth.user?.isOperator == true
+          ? FloatingActionButton.extended(
+              onPressed: _bukaForm,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Ajukan'),
+            )
+          : null,
     );
   }
 }
@@ -575,11 +641,16 @@ class PermintaanTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => PermintaanDetailScreen(id: item.id),
-            ),
-          ),
+          onTap: () async {
+            final berubah = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => PermintaanDetailScreen(id: item.id),
+              ),
+            );
+            if (berubah == true && context.mounted) {
+              await context.read<PermintaanProvider>().refresh();
+            }
+          },
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
             decoration: BoxDecoration(
