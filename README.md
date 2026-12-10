@@ -57,6 +57,17 @@ docker compose up -d --build
 
 Aplikasi tersedia di `http://localhost:8000`; MySQL di port `3307` host (port `3306` di jaringan Compose). Container menjalankan migration + seeder saat start.
 
+### Deploy gratis: Render + TiDB Cloud Starter (tanpa kartu)
+
+Repo sudah disiapkan untuk Render Free Web Service (Docker, `render.yaml`, health
+check `/up`, port dinamis) dan TiDB Cloud Starter (MySQL-compatible, TLS port 4000).
+Panduan langkah demi langkah, env variables, jadwal 25 jam, verifikasi, dan
+troubleshooting: [`docs/DEPLOY-RENDER-TIDB.md`](docs/DEPLOY-RENDER-TIDB.md).
+
+Catatan penting: Render Free menghapus filesystem lokal saat restart, jadi lampiran
+lokal bersifat sementara; database tetap di TiDB. Service juga tidur setelah 15
+menit tanpa trafik (cold start ±1 menit).
+
 ### Android di PC (emulator)
 
 Toolchain yang sudah dipasang di mesin ini: Flutter `D:\flutter-sdk\flutter`, JDK 17 `D:\jdk17`, Android SDK `D:\android-sdk`, AVD `S3PAPD_API34` (Android 14 / API 34, x86_64).

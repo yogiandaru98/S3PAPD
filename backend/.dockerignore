@@ -3,12 +3,16 @@ node_modules
 .env
 .env.*
 !.env.example
+storage/app/*
 storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
+bootstrap/cache/*.php
 database/database.sqlite
 tests
 .git
 .gitignore
 .phpunit.result.cache
+Dockerfile
+.dockerignore

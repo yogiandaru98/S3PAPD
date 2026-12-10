@@ -29,6 +29,7 @@ services:
       DB_DATABASE: s3papd
       DB_USERNAME: root
       DB_PASSWORD: root
+      SEED_DATABASE: "true"
     ports:
       - "8000:8000"
     depends_on:
