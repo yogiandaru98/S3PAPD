@@ -19,8 +19,11 @@ class PermintaanResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'prioritas' => $this->prioritas?->value,
+            'prioritas_label' => $this->prioritas?->label(),
             'perangkat_daerah' => $this->perangkatDaerah?->nama,
+            'developer' => $this->developer?->nama,
             'target_tanggal' => $this->target_tanggal?->format('Y-m-d'),
+            'terlambat' => $this->isOverdue(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

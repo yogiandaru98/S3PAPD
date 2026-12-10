@@ -7,17 +7,51 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\KerjakanPermintaanRequest;
 use App\Http\Requests\ProgresPekerjaanRequest;
 use App\Http\Requests\SelesaikanPermintaanRequest;
-use App\Http\Resources\PermintaanDetailResource;
+use App\Http\Requests\SetujuiPermintaanRequest;
+use App\Http\Requests\TolakPermintaanRequest;
+use App\Http\Requests\VerifikasiPermintaanRequest;
 use App\Models\Permintaan;
 use App\Models\ProgresPekerjaan;
 use App\Services\StatusTransitionService;
 use App\Support\ApiResponse;
+use App\Support\PermintaanPayload;
 use Illuminate\Http\JsonResponse;
 
 class PermintaanAksiController extends Controller
 {
     public function __construct(private readonly StatusTransitionService $transisi)
     {
+    }
+
+    public function verifikasi(VerifikasiPermintaanRequest $request, Permintaan $permintaan): JsonResponse
+    {
+        $this->transisi->transisi($permintaan, StatusPermintaan::Diverifikasi, $request->user(), [
+            'catatan' => $request->validated('catatan'),
+        ]);
+
+        return $this->detail($permintaan, 'Permintaan berhasil diverifikasi.');
+    }
+
+    public function tolak(TolakPermintaanRequest $request, Permintaan $permintaan): JsonResponse
+    {
+        $this->transisi->transisi($permintaan, StatusPermintaan::Ditolak, $request->user(), [
+            'catatan' => $request->validated('catatan'),
+        ]);
+
+        return $this->detail($permintaan, 'Permintaan ditolak.');
+    }
+
+    public function setujui(SetujuiPermintaanRequest $request, Permintaan $permintaan): JsonResponse
+    {
+        $data = $request->validated();
+
+        $this->transisi->transisi($permintaan, StatusPermintaan::Disetujui, $request->user(), [
+            'prioritas' => \App\Enums\Prioritas::from($data['prioritas']),
+            'developer_id' => (int) $data['developer_id'],
+            'catatan' => $data['catatan'] ?? null,
+        ]);
+
+        return $this->detail($permintaan, 'Permintaan disetujui dan developer telah ditugaskan.');
     }
 
     public function kerjakan(KerjakanPermintaanRequest $request, Permintaan $permintaan): JsonResponse
@@ -55,17 +89,10 @@ class PermintaanAksiController extends Controller
 
     private function detail(Permintaan $permintaan, string $message): JsonResponse
     {
-        $permintaan->refresh()->load([
-            'perangkatDaerah',
-            'pemohon',
-            'developer',
-            'riwayatStatus.user',
-            'progresPekerjaan.user',
-            'lampiran',
-        ]);
+        $permintaan->refresh();
 
         return ApiResponse::sukses(
-            (new PermintaanDetailResource($permintaan))->resolve(),
+            PermintaanPayload::detail($permintaan),
             $message,
         );
     }

@@ -7,17 +7,13 @@ use App\Enums\Prioritas;
 use App\Enums\StatusPermintaan;
 use App\Http\Requests\StorePermintaanRequest;
 use App\Http\Requests\UpdatePermintaanRequest;
-use App\Models\Lampiran;
 use App\Models\Permintaan;
 use App\Models\PerangkatDaerah;
-use App\Models\RiwayatStatus;
 use App\Models\User;
-use App\Services\NomorPermintaan;
+use App\Services\PermintaanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class PermintaanController extends Controller
@@ -107,39 +103,13 @@ class PermintaanController extends Controller
         ]);
     }
 
-    public function store(StorePermintaanRequest $request, NomorPermintaan $nomor): RedirectResponse
+    public function store(StorePermintaanRequest $request, PermintaanService $service): RedirectResponse
     {
-        $data = $request->validated();
-
-        $permintaan = DB::transaction(function () use ($request, $data, $nomor) {
-            $permintaan = Permintaan::create([
-                'nomor' => NomorPermintaan::sementara(),
-                'judul' => $data['judul'],
-                'jenis' => $data['jenis'],
-                'deskripsi' => $data['deskripsi'],
-                'target_tanggal' => $data['target_tanggal'],
-                'status' => StatusPermintaan::Diajukan,
-                'perangkat_daerah_id' => $request->user()->perangkat_daerah_id,
-                'pemohon_id' => $request->user()->id,
-            ]);
-
-            $permintaan->update([
-                'nomor' => $nomor->untuk($permintaan->id),
-            ]);
-
-            RiwayatStatus::create([
-                'permintaan_id' => $permintaan->id,
-                'status_dari' => null,
-                'status_ke' => StatusPermintaan::Diajukan,
-                'user_id' => $request->user()->id,
-                'catatan' => 'Permintaan diajukan oleh operator.',
-                'waktu' => now(),
-            ]);
-
-            $this->simpanLampiran($request, $permintaan);
-
-            return $permintaan;
-        });
+        $permintaan = $service->buat(
+            $request->user(),
+            $request->validated(),
+            $request->file('lampiran'),
+        );
 
         return redirect()
             ->route('permintaan.show', $permintaan)
@@ -182,20 +152,13 @@ class PermintaanController extends Controller
         ]);
     }
 
-    public function update(UpdatePermintaanRequest $request, Permintaan $permintaan): RedirectResponse
+    public function update(UpdatePermintaanRequest $request, Permintaan $permintaan, PermintaanService $service): RedirectResponse
     {
-        $data = $request->validated();
-
-        DB::transaction(function () use ($request, $data, $permintaan) {
-            $permintaan->update([
-                'judul' => $data['judul'],
-                'jenis' => $data['jenis'],
-                'deskripsi' => $data['deskripsi'],
-                'target_tanggal' => $data['target_tanggal'],
-            ]);
-
-            $this->simpanLampiran($request, $permintaan);
-        });
+        $service->perbarui(
+            $permintaan,
+            $request->validated(),
+            $request->file('lampiran'),
+        );
 
         return redirect()
             ->route('permintaan.show', $permintaan)
@@ -211,23 +174,5 @@ class PermintaanController extends Controller
         return redirect()
             ->route('permintaan.index')
             ->with('status', 'Permintaan berhasil dihapus.');
-    }
-
-    private function simpanLampiran(Request $request, Permintaan $permintaan): void
-    {
-        if (! $request->hasFile('lampiran')) {
-            return;
-        }
-
-        $file = $request->file('lampiran');
-        $path = $file->store('lampiran/'.$permintaan->id, 'local');
-
-        Lampiran::create([
-            'permintaan_id' => $permintaan->id,
-            'nama_file' => $file->getClientOriginalName(),
-            'path' => $path,
-            'ukuran' => $file->getSize(),
-            'tipe' => $file->getMimeType() ?? 'application/octet-stream',
-        ]);
     }
 }

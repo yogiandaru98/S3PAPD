@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SimpanUserRequest;
-use App\Enums\Peran;
 use App\Models\PerangkatDaerah;
 use App\Models\User;
+use App\Services\UserAdministration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -64,42 +64,18 @@ class UserController extends Controller
         ]);
     }
 
-    public function update(SimpanUserRequest $request, User $user): RedirectResponse
+    public function update(SimpanUserRequest $request, User $user, UserAdministration $administration): RedirectResponse
     {
-        $data = $request->validated();
-
-        if (
-            $user->isAdmin()
-            && ($data['peran'] ?? null) !== Peran::Admin->value
-            && User::where('peran', Peran::Admin->value)->count() <= 1
-        ) {
-            return back()->withErrors([
-                'peran' => 'Admin terakhir tidak boleh diturunkan perannya.',
-            ])->withInput();
-        }
-
-        if (blank($data['password'] ?? null)) {
-            unset($data['password']);
-        }
-
-        $user->update($data);
+        $administration->perbarui($user, $request->validated());
 
         return redirect()->route('admin.users.index')->with('status', 'Pengguna berhasil diperbarui.');
     }
 
-    public function destroy(User $user): RedirectResponse
+    public function destroy(User $user, UserAdministration $administration): RedirectResponse
     {
         $this->authorize('delete', $user);
 
-        if ($user->isAdmin() && User::where('peran', 'admin')->count() <= 1) {
-            return back()->withErrors(['user' => 'Admin terakhir tidak boleh dihapus.']);
-        }
-
-        if ($user->permintaanDiajukan()->withTrashed()->exists() || $user->permintaanDitugaskan()->withTrashed()->exists()) {
-            return back()->withErrors(['user' => 'Pengguna masih memiliki permintaan terkait dan tidak dapat dihapus.']);
-        }
-
-        $user->delete();
+        $administration->hapus($user);
 
         return redirect()->route('admin.users.index')->with('status', 'Pengguna berhasil dihapus.');
     }
