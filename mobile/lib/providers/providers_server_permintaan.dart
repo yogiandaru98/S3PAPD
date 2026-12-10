@@ -65,21 +65,42 @@ class PermintaanProvider extends ChangeNotifier {
   bool _loading = false;
   String? _error;
   String _statusFilter = '';
+  String _prioritasFilter = '';
+  String _opdFilter = '';
+  String _developerFilter = '';
   String _query = '';
 
   List<Permintaan> get items => List.unmodifiable(_items);
   bool get loading => _loading;
   String? get error => _error;
   String get statusFilter => _statusFilter;
+  String get prioritasFilter => _prioritasFilter;
+  String get opdFilter => _opdFilter;
+  String get developerFilter => _developerFilter;
   String get query => _query;
   int get total => (_meta?['total'] as num?)?.toInt() ?? _items.length;
   int get page => (_meta?['page'] as num?)?.toInt() ?? 1;
   bool get hasMore => _items.length < total;
+  bool get adaFilter =>
+      _statusFilter.isNotEmpty ||
+      _prioritasFilter.isNotEmpty ||
+      _opdFilter.isNotEmpty ||
+      _developerFilter.isNotEmpty;
 
   /// Muat halaman pertama (dipakai awal, refresh, ganti filter, dan cari).
-  Future<void> refresh({String? status, String? query}) async {
+  /// Parameter null mempertahankan filter saat ini; string kosong menghapusnya.
+  Future<void> refresh({
+    String? status,
+    String? query,
+    String? prioritas,
+    String? perangkatDaerahId,
+    String? developerId,
+  }) async {
     if (status != null) _statusFilter = status;
     if (query != null) _query = query.trim();
+    if (prioritas != null) _prioritasFilter = prioritas;
+    if (perangkatDaerahId != null) _opdFilter = perangkatDaerahId;
+    if (developerId != null) _developerFilter = developerId;
     await _fetch(page: 1, reset: true);
   }
 
@@ -95,6 +116,10 @@ class PermintaanProvider extends ChangeNotifier {
     try {
       final result = await _api.permintaan(
         status: _statusFilter.isEmpty ? null : _statusFilter,
+        prioritas: _prioritasFilter.isEmpty ? null : _prioritasFilter,
+        perangkatDaerahId: _opdFilter.isEmpty ? null : int.tryParse(_opdFilter),
+        developerId:
+            _developerFilter.isEmpty ? null : int.tryParse(_developerFilter),
         q: _query.isEmpty ? null : _query,
         page: page,
       );
@@ -180,6 +205,58 @@ class PermintaanDetailProvider extends ChangeNotifier {
           _detail!.permintaan.id,
           catatan: catatan,
         ));
+  }
+
+  Future<bool> verifikasi({String? catatan}) {
+    return _aksi(() => _api.verifikasi(
+          _detail!.permintaan.id,
+          catatan: catatan,
+        ));
+  }
+
+  Future<bool> tolak(String catatan) {
+    return _aksi(() => _api.tolak(
+          _detail!.permintaan.id,
+          catatan: catatan,
+        ));
+  }
+
+  Future<bool> setujui({
+    required String prioritas,
+    required int developerId,
+    String? catatan,
+  }) {
+    return _aksi(() => _api.setujui(
+          _detail!.permintaan.id,
+          prioritas: prioritas,
+          developerId: developerId,
+          catatan: catatan,
+        ));
+  }
+
+  /// Hapus permintaan; sukses berarti layar pemanggil harus ditutup.
+  Future<bool> hapus() async {
+    if (_acting) return false;
+    _acting = true;
+    _actionError = null;
+    notifyListeners();
+    try {
+      await _api.hapusPermintaan(_detail!.permintaan.id);
+      return true;
+    } on ApiException catch (e) {
+      if (e.unauthorized) {
+        await _auth.forceSessionExpired();
+      } else {
+        _actionError = e.message;
+      }
+      return false;
+    } catch (_) {
+      _actionError = 'Aksi gagal. Periksa koneksi lalu coba lagi.';
+      return false;
+    } finally {
+      _acting = false;
+      notifyListeners();
+    }
   }
 
   Future<bool> _aksi(Future<PermintaanDetail> Function() jalankan) async {

@@ -263,8 +263,98 @@ void main() {
       expect(e.unauthorized, isFalse);
     });
 
+    test('fromResponse menyimpan galat per field', () {
+      final e = ApiException.fromResponse(422, {
+        'message': 'Data yang dikirim tidak valid.',
+        'errors': {
+          'judul': ['Judul wajib diisi.'],
+          'target_tanggal': ['Tanggal tidak valid.'],
+        },
+      });
+
+      expect(e.errorFor('judul'), 'Judul wajib diisi.');
+      expect(e.errorFor('target_tanggal'), 'Tanggal tidak valid.');
+      expect(e.errorFor('lain'), isNull);
+    });
+
     test('unauthorized benar untuk 401', () {
       expect(ApiException.fromResponse(401, null).unauthorized, isTrue);
+    });
+  });
+
+  group('Ringkasan.fromJson', () {
+    test('memetakan agregat status, OPD, prioritas, dan developer', () {
+      final ringkasan = Ringkasan.fromJson({
+        'ringkasan': {'diajukan': 4, 'selesai': 1},
+        'label_status': {'diajukan': 'Diajukan', 'selesai': 'Selesai'},
+        'total': 5,
+        'terlambat': 2,
+        'terbaru': [
+          {
+            'id': 1,
+            'nomor': 'REQ-2026-0001',
+            'judul': 'Portal',
+            'jenis': 'aplikasi_baru',
+            'status': 'diajukan',
+          },
+        ],
+        'per_prioritas': {'tinggi': 3},
+        'per_opd': [
+          {'id': 2, 'nama': 'Dinas B', 'jumlah': 3},
+        ],
+        'beban_developer': [
+          {'id': 9, 'nama': 'Developer Sembilan', 'tugas_aktif': 2},
+        ],
+      });
+
+      expect(ringkasan.total, 5);
+      expect(ringkasan.terlambat, 2);
+      expect(ringkasan.jumlah('diajukan'), 4);
+      expect(ringkasan.labelStatus['selesai'], 'Selesai');
+      expect(ringkasan.terbaru.single.nomor, 'REQ-2026-0001');
+      expect(ringkasan.perPrioritas['tinggi'], 3);
+      expect(ringkasan.perOpd.single.nama, 'Dinas B');
+      expect(ringkasan.bebanDeveloper.single.tugasAktif, 2);
+    });
+  });
+
+  group('PilihanData.fromJson', () {
+    test('memetakan enum dan master admin', () {
+      final pilihan = PilihanData.fromJson({
+        'jenis': [
+          {'value': 'aplikasi_baru', 'label': 'Aplikasi Baru'}
+        ],
+        'prioritas': [
+          {'value': 'tinggi', 'label': 'Tinggi'}
+        ],
+        'status': [],
+        'jenis_perangkat_daerah': [
+          {'value': 'dinas', 'label': 'Dinas'}
+        ],
+        'peran': [
+          {'value': 'admin', 'label': 'Admin Diskominfo'}
+        ],
+        'perangkat_daerah': [
+          {
+            'id': 1,
+            'nama': 'Dinas A',
+            'kode': 'A',
+            'jenis': 'dinas',
+            'jenis_label': 'Dinas',
+            'jumlah_pengguna': 2,
+            'jumlah_permintaan': 4,
+          }
+        ],
+        'developer': [
+          {'id': 9, 'nama': 'Developer Sembilan', 'tugas_aktif': 1}
+        ],
+      });
+
+      expect(pilihan.labelJenis('aplikasi_baru'), 'Aplikasi Baru');
+      expect(pilihan.labelPrioritas('tinggi'), 'Tinggi');
+      expect(pilihan.perangkatDaerah.single.jumlahPermintaan, 4);
+      expect(pilihan.developer.single.nama, 'Developer Sembilan');
+      expect(pilihan.labelPeran('admin'), 'Admin Diskominfo');
     });
   });
 

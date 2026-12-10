@@ -12,6 +12,7 @@ class User {
     required this.peran,
     required this.peranLabel,
     required this.opdNama,
+    this.opdId,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -24,6 +25,7 @@ class User {
       peran: json['peran'] as String,
       peranLabel: json['peran_label'] as String? ?? json['peran'] as String,
       opdNama: opd is Map<String, dynamic> ? opd['nama'] as String? : null,
+      opdId: opd is Map<String, dynamic> ? opd['id'] as int? : null,
     );
   }
 
@@ -34,6 +36,11 @@ class User {
   final String peran;
   final String peranLabel;
   final String? opdNama;
+  final int? opdId;
+
+  bool get isAdmin => peran == 'admin';
+  bool get isDeveloper => peran == 'developer';
+  bool get isOperator => peran == 'operator';
 }
 
 /// Respons login: token + profil pengguna.
@@ -65,6 +72,9 @@ class Permintaan {
     required this.opd,
     required this.targetTanggal,
     required this.updatedAt,
+    this.prioritasLabel,
+    this.developer,
+    this.terlambatServer,
   });
 
   factory Permintaan.fromJson(Map<String, dynamic> json) {
@@ -80,6 +90,9 @@ class Permintaan {
       opd: json['perangkat_daerah'] as String? ?? '-',
       targetTanggal: json['target_tanggal'] as String?,
       updatedAt: json['updated_at'] as String?,
+      prioritasLabel: json['prioritas_label'] as String?,
+      developer: json['developer'] as String?,
+      terlambatServer: json['terlambat'] as bool?,
     );
   }
 
@@ -94,8 +107,12 @@ class Permintaan {
   final String opd;
   final String? targetTanggal;
   final String? updatedAt;
+  final String? prioritasLabel;
+  final String? developer;
+  final bool? terlambatServer;
 
   bool get overdue {
+    if (terlambatServer != null) return terlambatServer!;
     if (targetTanggal == null) return false;
     if (status == 'selesai' || status == 'ditolak') return false;
     final target = DateTime.tryParse(targetTanggal!);
@@ -118,6 +135,7 @@ class PermintaanDetail {
     required this.progres,
     required this.lampiran,
     this.aksi = const AksiPermintaan.none(),
+    this.pilihanPenugasan = const [],
   });
 
   factory PermintaanDetail.fromJson(Map<String, dynamic> json) {
@@ -129,6 +147,9 @@ class PermintaanDetail {
         .toList();
     final lampiran = (json['lampiran'] as List<dynamic>? ?? [])
         .map((e) => Lampiran.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final pilihan = (json['pilihan_penugasan'] as List<dynamic>? ?? [])
+        .map((e) => DeveloperPilihan.fromJson(e as Map<String, dynamic>))
         .toList();
     return PermintaanDetail(
       permintaan: Permintaan.fromJson(json),
@@ -143,6 +164,7 @@ class PermintaanDetail {
             ? json['aksi'] as Map<String, dynamic>
             : const {},
       ),
+      pilihanPenugasan: pilihan,
     );
   }
 
@@ -154,11 +176,38 @@ class PermintaanDetail {
   final List<Progres> progres;
   final List<Lampiran> lampiran;
   final AksiPermintaan aksi;
+  final List<DeveloperPilihan> pilihanPenugasan;
+}
+
+/// Developer yang dapat ditugaskan beserta beban aktifnya.
+class DeveloperPilihan {
+  const DeveloperPilihan({
+    required this.id,
+    required this.nama,
+    required this.tugasAktif,
+  });
+
+  factory DeveloperPilihan.fromJson(Map<String, dynamic> json) {
+    return DeveloperPilihan(
+      id: json['id'] as int,
+      nama: json['nama'] as String? ?? '-',
+      tugasAktif: (json['tugas_aktif'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final int id;
+  final String nama;
+  final int tugasAktif;
 }
 
 /// Izin aksi yang dihitung server untuk pengguna yang sedang login.
 class AksiPermintaan {
   const AksiPermintaan({
+    this.ubah = false,
+    this.hapus = false,
+    this.verifikasi = false,
+    this.tolak = false,
+    this.setujui = false,
     this.kerjakan = false,
     this.tambahProgres = false,
     this.selesai = false,
@@ -168,17 +217,35 @@ class AksiPermintaan {
 
   factory AksiPermintaan.fromJson(Map<String, dynamic> json) {
     return AksiPermintaan(
+      ubah: json['ubah'] == true,
+      hapus: json['hapus'] == true,
+      verifikasi: json['verifikasi'] == true,
+      tolak: json['tolak'] == true,
+      setujui: json['setujui'] == true,
       kerjakan: json['kerjakan'] == true,
       tambahProgres: json['tambah_progres'] == true,
       selesai: json['selesai'] == true,
     );
   }
 
+  final bool ubah;
+  final bool hapus;
+  final bool verifikasi;
+  final bool tolak;
+  final bool setujui;
   final bool kerjakan;
   final bool tambahProgres;
   final bool selesai;
 
-  bool get adaAksi => kerjakan || tambahProgres || selesai;
+  bool get adaAksi =>
+      ubah ||
+      hapus ||
+      verifikasi ||
+      tolak ||
+      setujui ||
+      kerjakan ||
+      tambahProgres ||
+      selesai;
 }
 
 /// Satu baris riwayat status (immutable di server).
@@ -272,6 +339,228 @@ class Lampiran {
   }
 }
 
+/// Satu pilihan enum dari server (jenis, prioritas, peran, status).
+class Opsi {
+  const Opsi({required this.value, required this.label});
+
+  factory Opsi.fromJson(Map<String, dynamic> json) {
+    return Opsi(
+      value: json['value'] as String,
+      label: json['label'] as String? ?? json['value'] as String,
+    );
+  }
+
+  final String value;
+  final String label;
+}
+
+/// Master perangkat daerah beserta jumlah relasi.
+class PerangkatDaerahItem {
+  const PerangkatDaerahItem({
+    required this.id,
+    required this.nama,
+    required this.kode,
+    required this.jenis,
+    required this.jenisLabel,
+    this.jumlahPengguna = 0,
+    this.jumlahPermintaan = 0,
+  });
+
+  factory PerangkatDaerahItem.fromJson(Map<String, dynamic> json) {
+    return PerangkatDaerahItem(
+      id: json['id'] as int,
+      nama: json['nama'] as String,
+      kode: json['kode'] as String,
+      jenis: json['jenis'] as String,
+      jenisLabel: json['jenis_label'] as String? ?? json['jenis'] as String,
+      jumlahPengguna: (json['jumlah_pengguna'] as num?)?.toInt() ?? 0,
+      jumlahPermintaan: (json['jumlah_permintaan'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final int id;
+  final String nama;
+  final String kode;
+  final String jenis;
+  final String jenisLabel;
+  final int jumlahPengguna;
+  final int jumlahPermintaan;
+}
+
+/// Ringkasan dashboard dari GET /api/ringkasan.
+class Ringkasan {
+  const Ringkasan({
+    required this.status,
+    required this.labelStatus,
+    required this.total,
+    required this.terlambat,
+    required this.terbaru,
+    required this.perPrioritas,
+    required this.perOpd,
+    required this.bebanDeveloper,
+  });
+
+  factory Ringkasan.fromJson(Map<String, dynamic> json) {
+    return Ringkasan(
+      status: _intMap(json['ringkasan']),
+      labelStatus: _stringMap(json['label_status']),
+      total: (json['total'] as num?)?.toInt() ?? 0,
+      terlambat: (json['terlambat'] as num?)?.toInt() ?? 0,
+      terbaru: (json['terbaru'] as List<dynamic>? ?? [])
+          .map((e) => Permintaan.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      perPrioritas: _intMap(json['per_prioritas']),
+      perOpd: (json['per_opd'] as List<dynamic>? ?? [])
+          .map((e) => OpdRingkasan.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      bebanDeveloper: (json['beban_developer'] as List<dynamic>? ?? [])
+          .map((e) => DeveloperPilihan.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final Map<String, int> status;
+  final Map<String, String> labelStatus;
+  final int total;
+  final int terlambat;
+  final List<Permintaan> terbaru;
+  final Map<String, int> perPrioritas;
+  final List<OpdRingkasan> perOpd;
+  final List<DeveloperPilihan> bebanDeveloper;
+
+  int jumlah(String kode) => status[kode] ?? 0;
+
+  static Map<String, int> _intMap(dynamic raw) {
+    final hasil = <String, int>{};
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        hasil[key.toString()] = (value as num?)?.toInt() ?? 0;
+      });
+    }
+    return hasil;
+  }
+
+  static Map<String, String> _stringMap(dynamic raw) {
+    final hasil = <String, String>{};
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        hasil[key.toString()] = value.toString();
+      });
+    }
+    return hasil;
+  }
+}
+
+/// Jumlah permintaan per perangkat daerah pada ringkasan admin.
+class OpdRingkasan {
+  const OpdRingkasan({
+    required this.id,
+    required this.nama,
+    required this.jumlah,
+  });
+
+  factory OpdRingkasan.fromJson(Map<String, dynamic> json) {
+    return OpdRingkasan(
+      id: json['id'] as int,
+      nama: json['nama'] as String? ?? '-',
+      jumlah: (json['jumlah'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final int id;
+  final String nama;
+  final int jumlah;
+}
+
+/// Pilihan formulir dari GET /api/pilihan.
+class PilihanData {
+  const PilihanData({
+    required this.jenis,
+    required this.prioritas,
+    required this.status,
+    required this.jenisPerangkatDaerah,
+    required this.peran,
+    required this.perangkatDaerah,
+    required this.developer,
+  });
+
+  factory PilihanData.fromJson(Map<String, dynamic> json) {
+    List<Opsi> opsi(dynamic raw) => (raw as List<dynamic>? ?? [])
+        .map((e) => Opsi.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return PilihanData(
+      jenis: opsi(json['jenis']),
+      prioritas: opsi(json['prioritas']),
+      status: opsi(json['status']),
+      jenisPerangkatDaerah: opsi(json['jenis_perangkat_daerah']),
+      peran: opsi(json['peran']),
+      perangkatDaerah: (json['perangkat_daerah'] as List<dynamic>? ?? [])
+          .map((e) => PerangkatDaerahItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      developer: (json['developer'] as List<dynamic>? ?? [])
+          .map((e) => DeveloperPilihan.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final List<Opsi> jenis;
+  final List<Opsi> prioritas;
+  final List<Opsi> status;
+  final List<Opsi> jenisPerangkatDaerah;
+  final List<Opsi> peran;
+  final List<PerangkatDaerahItem> perangkatDaerah;
+  final List<DeveloperPilihan> developer;
+
+  String labelJenis(String value) => _label(jenis, value);
+
+  String labelPrioritas(String value) => _label(prioritas, value);
+
+  String labelJenisOpd(String value) => _label(jenisPerangkatDaerah, value);
+
+  String labelPeran(String value) => _label(peran, value);
+
+  static String _label(List<Opsi> daftar, String value) {
+    for (final opsi in daftar) {
+      if (opsi.value == value) return opsi.label;
+    }
+    return value;
+  }
+}
+
+/// Halaman daftar pengguna pada manajemen admin.
+class PagedUsers {
+  const PagedUsers({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.perPage,
+  });
+
+  final List<User> items;
+  final int total;
+  final int page;
+  final int perPage;
+
+  bool get hasMore => items.length < total;
+}
+
+/// Halaman daftar perangkat daerah pada manajemen admin.
+class PagedOpd {
+  const PagedOpd({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.perPage,
+  });
+
+  final List<PerangkatDaerahItem> items;
+  final int total;
+  final int page;
+  final int perPage;
+
+  bool get hasMore => items.length < total;
+}
+
 /// Envelope standar API: {success, message, data, meta}.
 class ApiEnvelope<T> {
   const ApiEnvelope({
@@ -289,7 +578,7 @@ class ApiEnvelope<T> {
 
 /// Galat API dengan pesan Indonesia yang siap tampil.
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode});
+  ApiException(this.message, {this.statusCode, this.errors = const {}});
 
   factory ApiException.fromDio(DioExceptionType type) {
     return ApiException(ApiService.networkErrorMessage(type));
@@ -298,7 +587,18 @@ class ApiException implements Exception {
   factory ApiException.fromResponse(
       int? statusCode, Map<String, dynamic>? body) {
     final message = body?['message'] as String? ?? defaultMessage(statusCode);
-    return ApiException(message, statusCode: statusCode);
+    final fieldErrors = <String, String>{};
+    final raw = body?['errors'];
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        if (value is List && value.isNotEmpty) {
+          fieldErrors[key.toString()] = value.first.toString();
+        } else if (value is String) {
+          fieldErrors[key.toString()] = value;
+        }
+      });
+    }
+    return ApiException(message, statusCode: statusCode, errors: fieldErrors);
   }
 
   static String defaultMessage(int? statusCode) {
@@ -320,8 +620,11 @@ class ApiException implements Exception {
 
   final String message;
   final int? statusCode;
+  final Map<String, String> errors;
 
   bool get unauthorized => statusCode == 401;
+
+  String? errorFor(String field) => errors[field];
 
   @override
   String toString() => message;

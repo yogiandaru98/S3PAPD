@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:mobile/models/models.dart';
 import 'package:mobile/providers/providers.dart';
+import 'package:mobile/providers/providers_ringkasan.dart';
 import 'package:mobile/providers/providers_server_permintaan.dart';
 import 'package:mobile/services/services.dart';
 
@@ -36,6 +37,15 @@ class FakeApiService extends ApiService {
   Object? actionError;
   String? catatanTerakhir;
   int? persentaseTerakhir;
+  String? prioritasTerakhir;
+  int? developerTerakhir;
+  bool hapusDipanggil = false;
+  Ringkasan? ringkasanResponse;
+  PilihanData? pilihanResponse;
+  String? statusTerakhir;
+  String? prioritasFilterTerakhir;
+  int? opdFilterTerakhir;
+  int? developerFilterTerakhir;
 
   @override
   Future<LoginResponse> login(String username, String password) async {
@@ -46,12 +56,35 @@ class FakeApiService extends ApiService {
   @override
   Future<PermintaanListResult> permintaan({
     String? status,
+    String? prioritas,
+    int? perangkatDaerahId,
+    int? developerId,
     String? q,
     int page = 1,
     int perPage = 10,
   }) async {
     if (listError != null) throw listError!;
+    statusTerakhir = status;
+    prioritasFilterTerakhir = prioritas;
+    opdFilterTerakhir = perangkatDaerahId;
+    developerFilterTerakhir = developerId;
     return listResult!;
+  }
+
+  @override
+  Future<Ringkasan> ringkasan() async {
+    if (ringkasanResponse == null) {
+      throw ApiException('Ringkasan tidak tersedia', statusCode: 500);
+    }
+    return ringkasanResponse!;
+  }
+
+  @override
+  Future<PilihanData> pilihan() async {
+    if (pilihanResponse == null) {
+      throw ApiException('Pilihan tidak tersedia', statusCode: 500);
+    }
+    return pilihanResponse!;
   }
 
   @override
@@ -94,6 +127,40 @@ class FakeApiService extends ApiService {
     catatanTerakhir = catatan;
     if (actionError != null) throw actionError!;
     return actionResponse!;
+  }
+
+  @override
+  Future<PermintaanDetail> verifikasi(int id, {String? catatan}) async {
+    catatanTerakhir = catatan;
+    if (actionError != null) throw actionError!;
+    return actionResponse!;
+  }
+
+  @override
+  Future<PermintaanDetail> tolak(int id, {required String catatan}) async {
+    catatanTerakhir = catatan;
+    if (actionError != null) throw actionError!;
+    return actionResponse!;
+  }
+
+  @override
+  Future<PermintaanDetail> setujui(
+    int id, {
+    required String prioritas,
+    required int developerId,
+    String? catatan,
+  }) async {
+    prioritasTerakhir = prioritas;
+    developerTerakhir = developerId;
+    catatanTerakhir = catatan;
+    if (actionError != null) throw actionError!;
+    return actionResponse!;
+  }
+
+  @override
+  Future<void> hapusPermintaan(int id) async {
+    if (actionError != null) throw actionError!;
+    hapusDipanggil = true;
   }
 }
 
@@ -275,6 +342,164 @@ void main() {
       expect(ok, isTrue);
       expect(api.persentaseTerakhir, 60);
       expect(api.catatanTerakhir, 'Peta terpasang.');
+    });
+  });
+
+  group('PermintaanProvider filter', () {
+    test('meneruskan prioritas, OPD, dan developer ke API', () async {
+      api.listResult = const PermintaanListResult(items: [], meta: {});
+      final auth = AuthProvider(api, storage);
+      final provider = PermintaanProvider(api, auth);
+
+      await provider.refresh(
+        status: 'disetujui',
+        prioritas: 'tinggi',
+        perangkatDaerahId: '7',
+        developerId: '9',
+      );
+
+      expect(provider.statusFilter, 'disetujui');
+      expect(provider.prioritasFilter, 'tinggi');
+      expect(api.statusTerakhir, 'disetujui');
+      expect(api.prioritasFilterTerakhir, 'tinggi');
+      expect(api.opdFilterTerakhir, 7);
+      expect(api.developerFilterTerakhir, 9);
+    });
+
+    test('string kosong menghapus filter', () async {
+      api.listResult = const PermintaanListResult(items: [], meta: {});
+      final auth = AuthProvider(api, storage);
+      final provider = PermintaanProvider(api, auth);
+
+      await provider.refresh(
+        prioritas: 'rendah',
+        perangkatDaerahId: '2',
+        developerId: '3',
+      );
+      await provider.refresh(
+        prioritas: '',
+        perangkatDaerahId: '',
+        developerId: '',
+      );
+
+      expect(provider.adaFilter, isFalse);
+      expect(api.prioritasFilterTerakhir, isNull);
+      expect(api.opdFilterTerakhir, isNull);
+      expect(api.developerFilterTerakhir, isNull);
+    });
+  });
+
+  group('RingkasanProvider', () {
+    test('memuat ringkasan dashboard', () async {
+      api.ringkasanResponse = const Ringkasan(
+        status: {'diajukan': 2, 'dikerjakan': 1},
+        labelStatus: {'diajukan': 'Diajukan', 'dikerjakan': 'Dikerjakan'},
+        total: 3,
+        terlambat: 1,
+        terbaru: [],
+        perPrioritas: {},
+        perOpd: [],
+        bebanDeveloper: [],
+      );
+      final auth = AuthProvider(api, storage);
+      final provider = RingkasanProvider(api, auth);
+
+      await provider.load();
+
+      expect(provider.ringkasan, isNotNull);
+      expect(provider.ringkasan!.total, 3);
+      expect(provider.ringkasan!.jumlah('diajukan'), 2);
+      expect(provider.error, isNull);
+    });
+  });
+
+  group('PilihanProvider', () {
+    test('memuat opsi jenis dan prioritas', () async {
+      api.pilihanResponse = const PilihanData(
+        jenis: [Opsi(value: 'aplikasi_baru', label: 'Aplikasi Baru')],
+        prioritas: [Opsi(value: 'tinggi', label: 'Tinggi')],
+        status: [],
+        jenisPerangkatDaerah: [],
+        peran: [],
+        perangkatDaerah: [],
+        developer: [],
+      );
+      final auth = AuthProvider(api, storage);
+      final provider = PilihanProvider(api, auth);
+
+      await provider.load();
+
+      expect(provider.siap, isTrue);
+      expect(provider.data!.labelJenis('aplikasi_baru'), 'Aplikasi Baru');
+      expect(provider.data!.labelPrioritas('tinggi'), 'Tinggi');
+    });
+  });
+
+  group('PermintaanDetailProvider aksi admin', () {
+    PermintaanDetail adminDetail(String status) {
+      return PermintaanDetail(
+        permintaan: contohPermintaan(status: status),
+        deskripsi: 'Deskripsi.',
+        pemohon: 'Operator',
+        developer: null,
+        riwayat: const [],
+        progres: const [],
+        lampiran: const [],
+        aksi: AksiPermintaan(
+          verifikasi: status == 'diajukan',
+          tolak: status == 'diajukan',
+          setujui: status == 'diverifikasi',
+        ),
+        pilihanPenugasan: const [
+          DeveloperPilihan(id: 9, nama: 'Developer Tujuan', tugasAktif: 2),
+        ],
+      );
+    }
+
+    test('verifikasi memperbarui detail', () async {
+      api.detailResponse = adminDetail('diajukan');
+      api.actionResponse = adminDetail('diverifikasi');
+      final auth = AuthProvider(api, storage);
+      final provider = PermintaanDetailProvider(api, auth);
+      await provider.load(1);
+
+      final ok = await provider.verifikasi(catatan: 'Lengkap.');
+
+      expect(ok, isTrue);
+      expect(provider.detail!.permintaan.status, 'diverifikasi');
+      expect(api.catatanTerakhir, 'Lengkap.');
+    });
+
+    test('setujui mengirim prioritas dan developer', () async {
+      api.detailResponse = adminDetail('diverifikasi');
+      api.actionResponse = adminDetail('disetujui');
+      final auth = AuthProvider(api, storage);
+      final provider = PermintaanDetailProvider(api, auth);
+      await provider.load(1);
+
+      final ok = await provider.setujui(
+        prioritas: 'tinggi',
+        developerId: 9,
+        catatan: 'Ditugaskan.',
+      );
+
+      expect(ok, isTrue);
+      expect(api.prioritasTerakhir, 'tinggi');
+      expect(api.developerTerakhir, 9);
+      expect(provider.detail!.permintaan.status, 'disetujui');
+    });
+
+    test('hapus memanggil API dan mengembalikan sukses', () async {
+      api.detailResponse = adminDetail('diajukan');
+      final auth = AuthProvider(api, storage);
+      final provider = PermintaanDetailProvider(api, auth);
+      await provider.load(1);
+
+      final ok = await provider.hapus();
+
+      expect(ok, isTrue);
+      expect(api.hapusDipanggil, isTrue);
+      expect(provider.acting, isFalse);
     });
   });
 
