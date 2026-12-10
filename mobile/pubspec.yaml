@@ -1,7 +1,7 @@
 name: mobile
 description: S3PAPD - Sistem Pengelolaan Permintaan Pengembangan Aplikasi Perangkat Daerah (mobile client untuk operator, developer, dan admin).
 publish_to: "none"
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -14,7 +14,7 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   shared_preferences: ^2.3.2
   intl: ^0.19.0
-  file_picker: ^11.0.3
+  file_picker: ^10.3.7
   path_provider: ^2.1.6
   open_filex: ^5.0.0
 

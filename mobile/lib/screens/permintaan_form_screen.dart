@@ -72,7 +72,7 @@ class _PermintaanFormScreenState extends State<PermintaanFormScreen> {
   }
 
   Future<void> _pilihFile() async {
-    final hasil = await FilePicker.pickFiles(
+    final hasil = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
       withData: false,
