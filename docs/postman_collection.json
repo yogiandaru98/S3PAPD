@@ -465,6 +465,340 @@
       ]
     },
     {
+      "name": "Paritas Android",
+      "item": [
+        {
+          "name": "Ringkasan Dashboard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('agregat lengkap', () => { pm.expect(json.data).to.include.keys('ringkasan', 'total', 'terlambat', 'terbaru', 'per_opd', 'beban_developer'); });",
+                  "pm.test('enam status', () => pm.expect(Object.keys(json.data.ringkasan)).to.have.lengthOf(6));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/ringkasan"
+          }
+        },
+        {
+          "name": "Pilihan Formulir",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('opsi dan master admin', () => { pm.expect(json.data.jenis).to.be.an('array'); pm.expect(json.data.prioritas).to.be.an('array'); pm.expect(json.data.perangkat_daerah).to.be.an('array'); });",
+                  "if (json.data.developer.length) { pm.collectionVariables.set('developer_id', json.data.developer[0].id); }",
+                  "if (json.data.perangkat_daerah.length) { pm.collectionVariables.set('opd_id', json.data.perangkat_daerah[0].id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/pilihan"
+          }
+        },
+        {
+          "name": "Buat Permintaan + Lampiran",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('status diajukan + aksi operator', () => { pm.expect(json.data.status).to.eql('diajukan'); pm.expect(json.data.aksi.ubah).to.eql(true); });",
+                  "pm.test('lampiran tersimpan', () => pm.expect(json.data.lampiran).to.have.lengthOf(1));",
+                  "pm.collectionVariables.set('new_permintaan_id', json.data.id);",
+                  "pm.collectionVariables.set('attachment_id', json.data.lampiran[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "judul",
+                  "value": "Uji paritas Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "jenis",
+                  "value": "aplikasi_baru",
+                  "type": "text"
+                },
+                {
+                  "key": "deskripsi",
+                  "value": "Permintaan uji otomatis; dihapus di akhir folder.",
+                  "type": "text"
+                },
+                {
+                  "key": "target_tanggal",
+                  "value": "2027-06-30",
+                  "type": "text"
+                },
+                {
+                  "key": "lampiran",
+                  "type": "file",
+                  "src": "docs/screenshots/mobile-login.png"
+                }
+              ]
+            },
+            "url": "{{base_url}}/permintaan"
+          }
+        },
+        {
+          "name": "Ubah Permintaan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('judul diperbarui', () => pm.expect(pm.response.json().data.judul).to.eql('Uji paritas Postman (ubah)'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"judul\": \"Uji paritas Postman (ubah)\",\n  \"jenis\": \"pengembangan_fitur\",\n  \"deskripsi\": \"Data uji yang dihapus di akhir folder.\",\n  \"target_tanggal\": \"2027-07-15\"\n}"
+            },
+            "url": "{{base_url}}/permintaan/{{new_permintaan_id}}"
+          }
+        },
+        {
+          "name": "Unduh Lampiran",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('berkas tidak kosong', () => pm.expect(pm.response.responseSize).to.be.above(100));",
+                  "pm.test('nosniff', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "*/*"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/lampiran/{{attachment_id}}"
+          }
+        },
+        {
+          "name": "Hapus Permintaan Uji",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/permintaan/{{new_permintaan_id}}"
+          }
+        },
+        {
+          "name": "Admin: Daftar Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('meta + OPD pengguna', () => { pm.expect(json.meta).to.include.keys('page', 'per_page', 'total'); pm.expect(json.data[0]).to.include.keys('username', 'peran', 'perangkat_daerah'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/admin/users?q=operator&page=1&per_page=10"
+          }
+        },
+        {
+          "name": "Admin: Daftar Perangkat Daerah",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('jumlah relasi tersedia', () => pm.expect(json.data[0]).to.include.keys('nama', 'kode', 'jenis', 'jumlah_pengguna', 'jumlah_permintaan'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/admin/perangkat-daerah?page=1&per_page=20"
+          }
+        }
+      ]
+    },
+    {
       "name": "Kasus Negatif",
       "item": [
         {

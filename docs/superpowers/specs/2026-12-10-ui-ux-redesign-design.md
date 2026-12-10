@@ -2,6 +2,8 @@
 
 **Status:** disetujui 2026-12-10 (arah A, tema gelap web + Android, aksi developer di Android)
 
+> **Revisi 2026-12-11 — paritas fitur Android.** Palet final mengikuti referensi pengguna: navy `#050C26`/`#08163D`, biru `#1D4ED8`, cyan `#22D3EE`, ice blue `#EAF1FF`, dan putih (lihat `README.md` serta `backend/public/assets/app.css`). Android diperluas dari aksi developer menjadi paritas per peran: dashboard, CRUD permintaan + lampiran, verifikasi/tolak/setujui, dan kelola pengguna/OPD. Dokumen ini mempertahankan keputusan desain awal; bagian API di bawah diperluas di §“API additions for Android actions”.
+
 ## Intent
 
 S3PAPD adalah ruang kerja internal Diskominfo Kabupaten Lampung Utara untuk permintaan pengembangan aplikasi perangkat daerah. Tiga peran memakai produk yang sama dengan pekerjaan berbeda: operator mengajukan, admin memverifikasi/menyetujui, developer mengerjakan. UI lama adalah Bootstrap/Material default; alur kerja enam status tidak terlihat, status hanya dibedakan warna, dan kedua platform terasa seperti scaffold.
@@ -13,14 +15,14 @@ Tujuan redesign: membuat alur kerja menjadi struktur utama antarmuka, menaikkan 
 - Web dan Android memakai token warna, tipografi, jarak, radius, dan status yang sama.
 - Alur kerja enam status terlihat sebagai rail/stepper, bukan hanya badge.
 - Semua halaman web responsif pada 360/768/1024/1440, tema terang/gelap, keyboard-first.
-- Android punya login, daftar, detail, pengaturan server yang modern, serta aksi developer: mulai kerjakan, tambah progres, selesaikan.
+- Android punya fitur paritas: dashboard, daftar/filter, ajukan/ubah/hapus + lampiran, detail dengan unduhan, aksi admin, aksi developer, serta master data admin.
 - Status tidak pernah disampaikan lewat warna saja: selalu ada label dan/atau ikon.
 - Kontras teks minimal 4.5:1; target sentuh minimal 44px web / 48dp Android.
 
 ## Non-goals
 
 - Tidak mengubah state machine, RBAC, kontrak API yang sudah ada, atau skema database.
-- Android tetap tidak dipakai admin untuk verifikasi/menyetujui; aksi admin tetap di web.
+- Android memakai policy dan state machine yang sama; aksi admin/operator/developer dihitung server dan tidak mengubah aturan bisnis.
 - Tidak menambah grafik pihak ketiga; dashboard memakai bar/rail CSS yang dapat dibaca pembaca layar.
 - Tidak mengganti Bootstrap/DataTables/jQuery yang sudah menjadi fondasi web.
 
@@ -91,8 +93,10 @@ Urutan utama: Diajukan → Diverifikasi → Disetujui → Dikerjakan → Selesai
 `GET /api/permintaan/{id}` menambah:
 
 ```json
-"aksi": { "kerjakan": true, "tambah_progres": false, "selesai": false }
+"aksi": { "ubah": false, "hapus": false, "verifikasi": true, "tolak": true, "setujui": false, "kerjakan": false, "tambah_progres": false, "selesai": false }
 ```
+
+Revisi paritas menambah `POST/PUT/DELETE /api/permintaan`, `POST /api/permintaan/{id}/lampiran`, `GET /api/lampiran/{id}`, `POST /api/permintaan/{id}/verifikasi|tolak|setujui`, `GET /api/ringkasan`, `GET /api/pilihan`, serta `/api/admin/users` dan `/api/admin/perangkat-daerah`. Detail admin pada status `diverifikasi` memuat `pilihan_penugasan` (developer + tugas aktif).
 
 Endpoint baru, semua `auth:sanctum` + `throttle:60,1`:
 

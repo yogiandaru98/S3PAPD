@@ -22,7 +22,7 @@ MySQL 8 (InnoDB, foreign key, index)
 ```
 
 - Web memakai session guard `web`; API memakai `auth:sanctum`.
-- Semua perubahan status melewati `App\Services\StatusTransitionService` dalam satu transaksi dan menulis `riwayat_status`.
+- Web dan Android menjalankan alur bisnis yang sama. Semua perubahan status melewati `App\Services\StatusTransitionService` dalam satu transaksi dan menulis `riwayat_status`.
 - RBAC ditegakkan melalui policy, middleware, dan query scope — bukan hanya menyembunyikan tombol.
 - Lampiran disimpan di private disk; unduhan melalui controller ber-policy.
 - Web dan Android memakai satu sistem desain: token warna/tipografi, rail alur enam status, dan tema terang/gelap. Aset web ada di `backend/public/assets` (CSS/JS + font Plus Jakarta Sans), komponen Blade di `backend/resources/views/components`, tema Flutter di `mobile/lib/theme`. Rasional dan token lengkap: [`docs/superpowers/specs/2026-12-10-ui-ux-redesign-design.md`](docs/superpowers/specs/2026-12-10-ui-ux-redesign-design.md).
@@ -107,13 +107,27 @@ Base URL lokal: `http://127.0.0.1:8000/api`. Semua respons memakai envelope:
 | POST | `/api/login` | Publik | `username` atau `email` + `password`; token + profil |
 | POST | `/api/logout` | Bearer | Cabut token aktif |
 | GET | `/api/me` | Bearer | Profil user + OPD |
-| GET | `/api/permintaan` | Bearer | RBAC; `status`, `q` (nomor/judul), `page`, `per_page` (1–100) |
-| GET | `/api/permintaan/{id}` | Bearer | Detail + riwayat + progress + metadata lampiran + `aksi` |
+| GET | `/api/permintaan` | Bearer | RBAC; `status`, `prioritas`, `perangkat_daerah_id`, `developer_id` (admin), `q`, `page`, `per_page` (1–100) |
+| POST | `/api/permintaan` | Bearer | Operator membuat permintaan (`multipart` + `lampiran?`) |
+| PUT | `/api/permintaan/{id}` | Bearer | Operator mengubah miliknya saat `diajukan` |
+| DELETE | `/api/permintaan/{id}` | Bearer | Operator menghapus miliknya saat `diajukan` (soft delete) |
+| GET | `/api/permintaan/{id}` | Bearer | Detail + riwayat + progress + metadata lampiran + `aksi` + `pilihan_penugasan` |
+| POST | `/api/permintaan/{id}/lampiran` | Bearer | Operator menambah lampiran (`multipart`) |
+| GET | `/api/lampiran/{id}` | Bearer | Unduh lampiran ber-policy (stream) |
+| POST | `/api/permintaan/{id}/verifikasi` | Bearer | Admin: `diajukan → diverifikasi` |
+| POST | `/api/permintaan/{id}/tolak` | Bearer | Admin: `diajukan → ditolak`, `catatan` wajib |
+| POST | `/api/permintaan/{id}/setujui` | Bearer | Admin: `diverifikasi → disetujui`, prioritas + `developer_id` |
 | POST | `/api/permintaan/{id}/kerjakan` | Bearer | Developer tertugas: `disetujui → dikerjakan` |
 | POST | `/api/permintaan/{id}/progres` | Bearer | Developer tertugas: `catatan`, `persentase?` |
 | POST | `/api/permintaan/{id}/selesai` | Bearer | Developer tertugas: `dikerjakan → selesai`, `catatan` wajib |
+| GET | `/api/ringkasan` | Bearer | Agregat dashboard per peran |
+| GET | `/api/pilihan` | Bearer | Opsi enum; admin juga menerima developer + OPD |
+| GET/POST | `/api/admin/users` | Bearer admin | Daftar (cari/paginasi) dan tambah pengguna |
+| PUT/DELETE | `/api/admin/users/{id}` | Bearer admin | Ubah/hapus pengguna dengan guard admin terakhir |
+| GET/POST | `/api/admin/perangkat-daerah` | Bearer admin | Daftar dan tambah OPD |
+| PUT/DELETE | `/api/admin/perangkat-daerah/{id}` | Bearer admin | Ubah/hapus OPD dengan guard relasi |
 
-Field `aksi` pada detail berisi `kerjakan`, `tambah_progres`, dan `selesai` yang dihitung server dari policy, sehingga klien tidak menebak izin sendiri. Setiap aksi mengembalikan detail terbaru sehingga klien tidak perlu request kedua.
+Field `aksi` pada detail berisi `ubah`, `hapus`, `verifikasi`, `tolak`, `setujui`, `kerjakan`, `tambah_progres`, dan `selesai` yang dihitung server dari policy, sehingga klien tidak menebak izin sendiri. Setiap aksi mengembalikan detail terbaru sehingga klien tidak perlu request kedua. Saat admin membuka permintaan `diverifikasi`, detail juga memuat `pilihan_penugasan` berisi developer dan jumlah tugas aktif.
 
 Contoh:
 
@@ -171,18 +185,18 @@ Syarat: tolak wajib alasan; setujui wajib prioritas + developer; selesai wajib c
 - Aksi verifikasi, tolak, setujui, kerjakan, selesai, tambah progress.
 - Master data pengguna dan perangkat daerah dengan guard integritas.
 - Desain web baru: token warna/tipografi bersama, sidebar, tema terang/gelap (ikut sistem + toggle manual), komponen Blade (`x-icon`, `x-status-badge`, `x-priority-badge`, `x-workflow-rail`), skip link, dialog konfirmasi `<dialog>`, dan font Plus Jakarta Sans yang di-host lokal.
-- API 8 endpoint + Postman collection + feature test.
-- Mobile Flutter: login, daftar (pencarian + filter status), detail + rail alur + riwayat/progres, pengaturan server & tema, pull-to-refresh, auto-logout 401, serta aksi developer (kerjakan, tambah progres, selesai) lewat bottom sheet. APK universal: [`release/app-release.apk`](release/app-release.apk) (50,2 MB; `minSdk 29`, `targetSdk 36`, label S3PAPD; `flutter test` 30 test lulus).
-- Mobile diuji di **emulator Android 14 (API 34) di PC**: login `admin` dan `dev2`, daftar permintaan, buka detail, catat progres (tersimpan di server), tema gelap. Screenshot: [`docs/screenshots/mobile-login.png`](docs/screenshots/mobile-login.png), [`mobile-list.png`](docs/screenshots/mobile-list.png), [`mobile-list-dark.png`](docs/screenshots/mobile-list-dark.png), [`mobile-detail.png`](docs/screenshots/mobile-detail.png), [`mobile-action-progress.png`](docs/screenshots/mobile-action-progress.png), [`mobile-settings-dark.png`](docs/screenshots/mobile-settings-dark.png).
+- API lengkap untuk web dan Android: auth, ringkasan, pilihan formulir, CRUD permintaan, unggah/unduh lampiran, verifikasi/tolak/setujui, aksi developer, serta master data pengguna dan OPD.
+- Mobile Flutter kini **bukan read-only**: dashboard per peran, filter lanjutan, ajukan/ubah/hapus permintaan + lampiran PDF/gambar, detail dengan unduhan lampiran, aksi admin (verifikasi, tolak, setujui + tugaskan developer), aksi developer (kerjakan, progres, selesai), serta kelola pengguna/OPD untuk admin. APK universal: [`release/app-release.apk`](release/app-release.apk) (53,0 MB; `minSdk 29`, `targetSdk 36`, label S3PAPD; `flutter test` 40 test lulus).
+- Mobile diuji di **emulator Android 14 (API 34) di PC**: login operator/admin/developer, dashboard, daftar, buat permintaan baru, verifikasi + setujui + penugasan developer dari aplikasi, daftar pengguna admin, dan aksi developer lewat API. Screenshot: [`mobile-dashboard-operator.png`](docs/screenshots/mobile-dashboard-operator.png), [`mobile-form-create.png`](docs/screenshots/mobile-form-create.png), [`mobile-detail-operator.png`](docs/screenshots/mobile-detail-operator.png), [`mobile-admin-users.png`](docs/screenshots/mobile-admin-users.png), [`mobile-login.png`](docs/screenshots/mobile-login.png), [`mobile-list.png`](docs/screenshots/mobile-list.png), [`mobile-list-dark.png`](docs/screenshots/mobile-list-dark.png), [`mobile-settings-dark.png`](docs/screenshots/mobile-settings-dark.png).
 - Screenshot web: [`web-login-light.png`](docs/screenshots/web-login-light.png), [`web-dashboard-light.png`](docs/screenshots/web-dashboard-light.png), [`web-list-light.png`](docs/screenshots/web-list-light.png), [`web-detail-light.png`](docs/screenshots/web-detail-light.png), [`web-360-list.png`](docs/screenshots/web-360-list.png), dan pasangan tema gelapnya.
 
 ## 9. Fitur yang belum selesai / batasan
 
 - Notifikasi in-app, export CSV, ganti password mandiri, dan dashboard mobile pimpinan tidak termasuk scope lean.
-- Aksi mutasi di mobile hanya untuk developer (kerjakan, progres, selesai). Verifikasi, penolakan, dan penugasan tetap di web sesuai pemisahan peran.
+- Semua peran menjalankan fiturnya di Android; admin juga dapat mengelola pengguna dan OPD dari tab **Data**. Persetujuan tetap memakai aturan policy dan state machine yang sama dengan web.
 - Deployment publik tidak dilakukan; Docker Compose disediakan untuk lingkungan lokal/penilaian, tetapi belum diverifikasi di mesin ini karena Docker tidak terpasang. Jalur instalasi native (PHP/MySQL) sudah diuji.
-- APK dibangun universal untuk Android 10+ (`minSdk 29`, `targetSdk 36`); cleartext HTTP hanya untuk server lokal, produksi wajib HTTPS.
-- `flutter analyze --no-fatal-infos` hanya menyisakan info deprecation `package:flutter/material.dart` dari Flutter 3.50; tidak ada error/warning. `flutter test` 30 test lulus.
+- APK dibangun universal untuk Android 10+ (`minSdk 29`, `targetSdk 36`); cleartext HTTP hanya untuk server lokal, produksi wajib HTTPS. Plugin `file_picker` 10.x masih memakai Kotlin Gradle Plugin; Flutter memberi peringatan masa depan, bukan kegagalan build.
+- `flutter analyze --no-fatal-infos` hanya menyisakan info deprecation `package:flutter/material.dart` dari Flutter 3.50; tidak ada error/warning. `flutter test` 40 test lulus.
 
 ## 10. Pengujian
 
@@ -191,11 +205,11 @@ cd backend
 php artisan test
 ```
 
-Cakupan: kontrak API, 401/403/404/422, pesan Indonesia, header keamanan, RBAC lintas OPD, state machine, syarat catatan, immutable history, distribusi seeder, numbering, master-data guard, upload lampiran private, serta aksi API developer (izin, transisi, dan pencarian). Total 46 test / 200 assertion lulus.
+Cakupan: kontrak API, 401/403/404/422, pesan Indonesia, header keamanan, RBAC lintas OPD, state machine, syarat catatan, immutable history, distribusi seeder, numbering, master-data guard, upload/download lampiran private, CRUD permintaan, aksi admin/developer, dashboard, pilihan formulir, serta manajemen pengguna/OPD. Total 69 test / 328 assertion lulus.
 
 Fresh clone di folder terpisah juga diuji: `composer install`, `migrate:fresh --seed`, dan seluruh test lulus.
 
-Postman/Newman: 16 request, 33 assertion, 0 failure (termasuk kasus 403, 404, 422, dan tiga aksi developer).
+Postman/Newman: 24 request, 51 assertion, 0 failure (termasuk kasus 403, 404, 422, tiga aksi developer, CRUD permintaan + lampiran, dashboard, dan master data).
 
 ## 11. ERD & dokumentasi
 
