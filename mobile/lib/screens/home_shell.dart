@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/providers.dart';
+import '../providers/providers_admin.dart';
+import '../providers/providers_ringkasan.dart';
 import '../providers/providers_server_permintaan.dart';
+import 'admin_data_screen.dart';
 import 'dashboard_screen.dart';
 import 'list_screen.dart';
 import 'settings_screen.dart';
@@ -30,7 +33,7 @@ class _HomeShellState extends State<HomeShell> {
     final tabs = <Widget>[
       DashboardScreen(onOpenPermintaan: _bukaPermintaan),
       const PermintaanListScreen(),
-      if (admin) const _AdminTabPlaceholder(),
+      if (admin) const AdminDataScreen(),
       const ServerSettingsScreen(embedded: true),
     ];
     final index = _index.clamp(0, tabs.length - 1);
@@ -39,7 +42,17 @@ class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(index: index, children: tabs),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
-        onDestinationSelected: (value) => setState(() => _index = value),
+        onDestinationSelected: (value) {
+          setState(() => _index = value);
+          if (value == 0) {
+            context.read<RingkasanProvider>().load();
+          } else if (value == 1) {
+            context.read<PermintaanProvider>().refresh();
+          } else if (value == 2 && admin) {
+            context.read<PenggunaProvider>().refresh();
+            context.read<PerangkatDaerahProvider>().refresh();
+          }
+        },
         destinations: [
           const NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
@@ -64,18 +77,6 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Sementara sampai layar master data admin ditambahkan.
-class _AdminTabPlaceholder extends StatelessWidget {
-  const _AdminTabPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: Text('Manajemen data segera tersedia.')),
     );
   }
 }
