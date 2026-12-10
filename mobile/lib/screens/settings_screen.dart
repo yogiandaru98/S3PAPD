@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../providers/providers.dart';
 import '../providers/providers_server_permintaan.dart';
 import '../providers/theme_provider.dart';
 import '../services/services.dart';
@@ -8,7 +9,10 @@ import '../theme/app_theme.dart';
 
 /// Pengaturan tampilan dan alamat server.
 class ServerSettingsScreen extends StatefulWidget {
-  const ServerSettingsScreen({super.key});
+  const ServerSettingsScreen({super.key, this.embedded = false});
+
+  /// Saat true layar menjadi tab Akun: tanpa tombol kembali dan dengan profil.
+  final bool embedded;
 
   @override
   State<ServerSettingsScreen> createState() => _ServerSettingsScreenState();
@@ -87,18 +91,24 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pengaturan'),
-        leading: IconButton(
-          onPressed: () => Navigator.of(context).pop(),
-          tooltip: 'Kembali',
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
+        title: Text(widget.embedded ? 'Akun' : 'Pengaturan'),
+        leading: widget.embedded
+            ? null
+            : IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                tooltip: 'Kembali',
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
+            if (widget.embedded) ...[
+              const _AccountCard(),
+              const SizedBox(height: 14),
+            ],
             _SettingsCard(
               title: 'Tampilan',
               subtitle: 'Pilih tema yang nyaman untuk mata Anda.',
@@ -261,6 +271,143 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _AccountCard extends StatelessWidget {
+  const _AccountCard();
+
+  Future<void> _logout(BuildContext context) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text(
+          'Anda perlu masuk kembali untuk mengakses permintaan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !context.mounted) return;
+    await context.read<AuthProvider>().logout();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final user = context.watch<AuthProvider>().user;
+    final nama = user?.nama ?? 'Pengguna';
+    final inisial =
+        nama.trim().isEmpty ? '?' : nama.trim().substring(0, 1).toUpperCase();
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: theme.colorScheme.primaryContainer,
+                child: Text(
+                  inisial,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      user?.peranLabel ?? '',
+                      style:
+                          theme.textTheme.bodySmall?.copyWith(fontSize: 10.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _AccountRow(
+              icon: Icons.alternate_email_rounded,
+              value: user?.username ?? '-'),
+          const SizedBox(height: 6),
+          _AccountRow(
+              icon: Icons.mail_outline_rounded, value: user?.email ?? '-'),
+          if (user?.opdNama != null) ...[
+            const SizedBox(height: 6),
+            _AccountRow(
+              icon: Icons.apartment_rounded,
+              value: user!.opdNama!,
+            ),
+          ],
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: () => _logout(context),
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Keluar'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.colorScheme.error,
+              side: BorderSide(
+                  color: theme.colorScheme.error.withValues(alpha: .35)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountRow extends StatelessWidget {
+  const _AccountRow({required this.icon, required this.value});
+
+  final IconData icon;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Icon(icon, size: 15, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+          ),
+        ),
+      ],
     );
   }
 }

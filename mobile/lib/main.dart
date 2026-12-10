@@ -3,8 +3,11 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'providers/providers.dart';
+import 'providers/providers_admin.dart';
+import 'providers/providers_ringkasan.dart';
 import 'providers/providers_server_permintaan.dart';
 import 'providers/theme_provider.dart';
+import 'screens/home_shell.dart';
 import 'screens/screens.dart';
 import 'services/services.dart';
 import 'theme/app_theme.dart';
@@ -30,6 +33,30 @@ void main() async {
       ChangeNotifierProvider(create: (_) => AuthProvider(api, storage)),
       ChangeNotifierProvider(
         create: (ctx) => PermintaanProvider(
+          ctx.read<ApiService>(),
+          ctx.read<AuthProvider>(),
+        ),
+      ),
+      ChangeNotifierProvider(
+        create: (ctx) => RingkasanProvider(
+          ctx.read<ApiService>(),
+          ctx.read<AuthProvider>(),
+        ),
+      ),
+      ChangeNotifierProvider(
+        create: (ctx) => PilihanProvider(
+          ctx.read<ApiService>(),
+          ctx.read<AuthProvider>(),
+        ),
+      ),
+      ChangeNotifierProvider(
+        create: (ctx) => PenggunaProvider(
+          ctx.read<ApiService>(),
+          ctx.read<AuthProvider>(),
+        ),
+      ),
+      ChangeNotifierProvider(
+        create: (ctx) => PerangkatDaerahProvider(
           ctx.read<ApiService>(),
           ctx.read<AuthProvider>(),
         ),
@@ -115,7 +142,7 @@ class _AuthGateState extends State<AuthGate> {
           return const LoginScreen();
         }
         if (auth.isAuthenticated) {
-          return const PermintaanListScreen();
+          return const HomeShell();
         }
         return const LoginScreen();
       },
